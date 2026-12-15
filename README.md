@@ -11,7 +11,7 @@ MSPs and IT teams that use Inspect 365 to look after the Microsoft 365 tenants t
 Each plugin carries the same parts, packaged for its app:
 
 - **The Inspect 365 connector**, a remote MCP server. Ask about a client's findings and the decisions made on them, its users, devices, apps, policies and Microsoft Secure Score, or compare tenants. The connector answers from the data Inspect 365 has collected from Entra, Intune, Defender and other Microsoft 365 services.
-- **Seven fact report skills**, one per report: tenant overview, users and groups, devices, Entra apps, app access, installed software, and mailboxes with Teams and SharePoint. Each builds its report for one tenant as an HTML page from fixed queries and scripts, so the same data always gives the same report.
+- **Eight fact report skills**, one per report: tenant overview, users and groups, devices, Entra apps, app access, admin reach, installed software, and mailboxes with Teams and SharePoint. Each builds its report for one tenant as an HTML page from fixed queries and scripts, so the same data always gives the same report.
 - **The SharePoint permissions report skill**, which reports who can open each SharePoint site and each document library for one tenant, Teams sites included, with every group expanded to its people. It comes as a flat report or as an explorer, and asks which you want and whether it is for your own team or for your client. It needs SharePoint permissions in your Inspect 365 data.
 - **A test skill**, which checks the plugin where it is installed: its files and scripts, the connector, and one report from start to finish.
 
@@ -42,3 +42,5 @@ The connector talks to one server, `https://us-mcp.inspect365.app/mcp`, over HTT
 ## License
 
 Proprietary. You may install and use these plugins with an Inspect 365 account. See [LICENSE](LICENSE).
+
+The admin reach report's tier table is derived from an open-source classification used under the MIT License. Its notice is in that skill's `scripts` folder, in `THIRD-PARTY-NOTICES.md`.

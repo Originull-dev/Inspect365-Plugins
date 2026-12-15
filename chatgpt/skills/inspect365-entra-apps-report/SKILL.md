@@ -4,7 +4,7 @@ description: Build the Inspect 365 Entra apps report for one tenant from fixed q
 license: Proprietary
 metadata:
   author: Inspect 365
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 
@@ -74,4 +74,5 @@ This skill builds only the Entra apps report. Each other report is a skill of it
 - `inspect365-app-access-report`: app access (what each app outside Microsoft's own can reach, such as mail, files and Teams, and how it was given that)
 - `inspect365-installed-software-report`: installed software (inventory, vulnerabilities, exploits and end of support)
 - `inspect365-mailboxes-teams-sharepoint-report`: mailboxes, Teams and SharePoint (mailboxes, forwarding and access, teams and channels, SharePoint sites and OneDrive)
+- `inspect365-admin-reach-report`: admin reach (who can run the tenant, who is one step away, and what each admin account, group and app can reach)
 - `inspect365-sharepoint-permissions-report`: who can open each SharePoint site and document library, as a flat report or an explorer

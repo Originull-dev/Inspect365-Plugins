@@ -23,7 +23,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from save_input import filter_problems, save, unwrap  # noqa: E402
 
-PLUGIN_VERSION = '1.1.0'  # build.py writes the manifest's version
+PLUGIN_VERSION = '1.2.0'  # build.py writes the manifest's version
 ENVIRONMENT = 'us-production'  # build.py writes "us-production" or "dev"
 if ENVIRONMENT.startswith('__'):
     ENVIRONMENT = 'dev'

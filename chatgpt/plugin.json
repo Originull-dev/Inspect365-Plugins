@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "inspect365",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Findings, users, devices and apps across the Microsoft 365 tenants you manage, from Inspect 365.",
   "author": {
     "name": "Originull Corp",
@@ -22,7 +22,7 @@
       "interface": {
         "displayName": "Inspect 365",
         "shortDescription": "Microsoft 365 tenants for MSPs",
-        "longDescription": "Inspect 365 collects data from Entra, Intune, Defender and other Microsoft 365 services for each tenant an MSP manages, and keeps the findings and the decisions made on them. This plugin connects ChatGPT to that data, so you can ask about a client's findings and their history, users, devices, apps, policies and Secure Score, or compare tenants. Each report is a skill of its own, built for one tenant from fixed queries and scripts: a tenant overview, users and groups, devices, Entra apps, app access, installed software, mailboxes with Microsoft Teams and SharePoint, and SharePoint permissions, which shows who can open each site and document library as a flat report or an explorer. Requires an Inspect 365 account. You sign in with the work account you use for Inspect 365.",
+        "longDescription": "Inspect 365 collects data from Entra, Intune, Defender and other Microsoft 365 services for each tenant an MSP manages, and keeps the findings and the decisions made on them. This plugin connects ChatGPT to that data, so you can ask about a client's findings and their history, users, devices, apps, policies and Secure Score, or compare tenants. Each report is a skill of its own, built for one tenant from fixed queries and scripts: a tenant overview, users and groups, devices, Entra apps, app access, admin reach, installed software, mailboxes with Microsoft Teams and SharePoint, and SharePoint permissions, which shows who can open each site and document library as a flat report or an explorer. Requires an Inspect 365 account. You sign in with the work account you use for Inspect 365.",
         "developerName": "Originull Corp",
         "category": "Productivity",
         "capabilities": [

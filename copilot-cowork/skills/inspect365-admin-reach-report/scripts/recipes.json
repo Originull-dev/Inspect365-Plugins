@@ -1,0 +1,334 @@
+{
+ "admin_reach": {
+  "recipe": "admin-reach",
+  "version": "0.4.1",
+  "params": [
+   "tenantId",
+   "asOf"
+  ],
+  "note": "Every value in the report comes from one of these calls, run exactly as written with the params filled in. api_assignments is the app access recipe's call with the API's appId added, so each permission is matched to its own API. maxResults values are unique per entity.",
+  "queries": [
+   {
+    "id": "role_users",
+    "tool": "query",
+    "entity": "users",
+    "maxResults": 99,
+    "fields": [
+     "id",
+     "displayName",
+     "userPrincipalName",
+     "userType",
+     "accountEnabled",
+     "lastSuccessfulSignInDateTime",
+     "lastSignInDateTime",
+     "directoryRoles[].displayName",
+     "directoryRoles[].roleTemplateId"
+    ],
+    "filters": [
+     {
+      "field": "directoryRoles[].displayName",
+      "operator": "isNotNull"
+     }
+    ]
+   },
+   {
+    "id": "eligible_users",
+    "tool": "query",
+    "entity": "users",
+    "maxResults": 98,
+    "fields": [
+     "id",
+     "displayName",
+     "userPrincipalName",
+     "userType",
+     "accountEnabled",
+     "lastSuccessfulSignInDateTime",
+     "lastSignInDateTime",
+     "eligiblePimRoles"
+    ],
+    "filters": [
+     {
+      "field": "eligiblePimRoles[].roleDisplayName",
+      "operator": "isNotNull"
+     }
+    ]
+   },
+   {
+    "id": "eligible_group_users",
+    "tool": "query",
+    "entity": "users",
+    "maxResults": 97,
+    "fields": [
+     "id",
+     "displayName",
+     "userPrincipalName",
+     "userType",
+     "accountEnabled",
+     "lastSuccessfulSignInDateTime",
+     "lastSignInDateTime",
+     "eligiblePimGroups"
+    ],
+    "filters": [
+     {
+      "field": "eligiblePimGroups[].groupId",
+      "operator": "isNotNull"
+     }
+    ]
+   },
+   {
+    "id": "pim_not_read",
+    "tool": "query",
+    "entity": "users",
+    "maxResults": 1,
+    "firstPageOnly": true,
+    "fields": [
+     "id"
+    ],
+    "filters": [
+     {
+      "field": "eligiblePimRoles",
+      "operator": "isNull"
+     }
+    ]
+   },
+   {
+    "id": "role_groups",
+    "tool": "query",
+    "entity": "groups",
+    "maxResults": 96,
+    "fields": [
+     "id",
+     "displayName",
+     "isAssignableToRole",
+     "owners[].id",
+     "owners[].displayName",
+     "owners[].@odata.type",
+     "members[].id",
+     "members[].displayName",
+     "members[].entityType",
+     "summary.membersCount",
+     "summary.ownersCount",
+     "directoryRoles[].displayName",
+     "directoryRoles[].roleTemplateId"
+    ],
+    "filters": [
+     {
+      "field": "isAssignableToRole",
+      "operator": "eq",
+      "value": true
+     }
+    ]
+   },
+   {
+    "id": "group_role_users",
+    "tool": "query",
+    "entity": "users",
+    "maxResults": 90,
+    "fields": [
+     "id",
+     "displayName",
+     "userPrincipalName",
+     "userType",
+     "accountEnabled",
+     "lastSuccessfulSignInDateTime",
+     "lastSignInDateTime"
+    ],
+    "filters": [
+     {
+      "field": "groups[].isPrivileged",
+      "operator": "eq",
+      "value": true
+     }
+    ]
+   },
+   {
+    "id": "role_apps",
+    "tool": "query",
+    "entity": "service-principals",
+    "maxResults": 95,
+    "fields": [
+     "id",
+     "appId",
+     "displayName",
+     "appOwnerOrganizationId",
+     "servicePrincipalCategory",
+     "accountEnabled",
+     "verifiedPublisher.displayName",
+     "lastSignInDateTime",
+     "lastApplicationAuthenticationClientSignInDateTime",
+     "appRegistration.id",
+     "owners",
+     "directoryRoles[].displayName",
+     "directoryRoles[].roleTemplateId"
+    ],
+    "filters": [
+     {
+      "field": "directoryRoles[].displayName",
+      "operator": "isNotNull"
+     }
+    ]
+   },
+   {
+    "id": "api_assignments",
+    "tool": "query",
+    "entity": "service-principals",
+    "maxResults": 96,
+    "fields": [
+     "id",
+     "appId",
+     "displayName",
+     "appRoleAssignedTo[].principalId",
+     "appRoleAssignedTo[].principalDisplayName",
+     "appRoleAssignedTo[].principalType",
+     "appRoleAssignedTo[].appRoleId",
+     "appRoles[].id",
+     "appRoles[].value",
+     "appRoles[].displayName"
+    ],
+    "filters": [
+     {
+      "field": "appRoleAssignedTo[].principalType",
+      "operator": "eq",
+      "value": "ServicePrincipal"
+     }
+    ]
+   },
+   {
+    "id": "client_apps",
+    "tool": "query",
+    "entity": "service-principals",
+    "maxResults": 94,
+    "fields": [
+     "id",
+     "appId",
+     "displayName",
+     "appOwnerOrganizationId",
+     "servicePrincipalCategory",
+     "accountEnabled",
+     "verifiedPublisher.displayName",
+     "lastSignInDateTime",
+     "lastApplicationAuthenticationClientSignInDateTime",
+     "appRegistration.id",
+     "owners",
+     "clientSecretStatus.status",
+     "clientCertificateStatus.status"
+    ],
+    "filters": [
+     {
+      "field": "appRoleAssignments[].resourceDisplayName",
+      "operator": "isNotNull"
+     }
+    ]
+   },
+   {
+    "id": "app_owners",
+    "tool": "query",
+    "entity": "relationships",
+    "maxResults": 93,
+    "fields": [
+     "relationshipType",
+     "sourceType",
+     "sourceId",
+     "destinationType",
+     "destinationId"
+    ],
+    "filters": [
+     {
+      "field": "relationshipType",
+      "operator": "eq",
+      "value": "OWNER_OF"
+     },
+     {
+      "field": "destinationType",
+      "operator": "in",
+      "value": [
+       "core_application",
+       "core_servicePrincipal"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "owner_users",
+    "tool": "query",
+    "entity": "users",
+    "maxResults": 91,
+    "fields": [
+     "id",
+     "displayName",
+     "userPrincipalName",
+     "userType",
+     "accountEnabled",
+     "lastSuccessfulSignInDateTime",
+     "lastSignInDateTime"
+    ],
+    "filters": [
+     {
+      "field": "ownedObjects[].@odata.type",
+      "operator": "in",
+      "value": [
+       "#microsoft.graph.application",
+       "#microsoft.graph.servicePrincipal"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "custom_roles",
+    "tool": "query",
+    "entity": "configuration-items",
+    "maxResults": 25,
+    "fields": [
+     "id",
+     "displayName",
+     "state",
+     "endpoint.key",
+     "itemKey",
+     "payload"
+    ],
+    "filters": [
+     {
+      "field": "endpoint.key",
+      "operator": "eq",
+      "value": "entra.roleManagement.directory.roleDefinitions"
+     },
+     {
+      "field": "state",
+      "operator": "eq",
+      "value": "present"
+     }
+    ]
+   },
+   {
+    "id": "custom_roles_read",
+    "tool": "query",
+    "entity": "configuration-endpoints",
+    "maxResults": 5,
+    "fields": [
+     "endpointKey",
+     "status",
+     "capturedAt"
+    ],
+    "filters": [
+     {
+      "field": "endpointKey",
+      "operator": "eq",
+      "value": "entra.roleManagement.directory.roleDefinitions"
+     }
+    ]
+   },
+   {
+    "id": "latest_run",
+    "tool": "query",
+    "entity": "collection-runs",
+    "maxResults": 1,
+    "firstPageOnly": true,
+    "fields": [
+     "runId",
+     "startedAt",
+     "completedAt"
+    ]
+   }
+  ]
+ }
+}

@@ -2,6 +2,14 @@
 
 All three plugins share a version number, and every release carries all three.
 
+## 1.2.0 (2026-12-15, preview)
+
+- A new report, admin reach: every account, group and app with admin access to a tenant, in four levels by how far that access reaches. The levels are can run the tenant, one step away, other Tier 0 and Tier 1, and the report explains each one at the top. Ask for the admin reach report and its skill builds it.
+- One diagram shows who can run the tenant and the role or permission that lets each one. A second shows what each account, group and app can reach, by part of the tenant: mail, files, devices, passwords and sign-in methods, and more. Select a name or a part to see the role or permission behind each line.
+- An Access to review section lists disabled accounts that still hold top roles, and accounts and apps with high access that haven't signed in for 45 days.
+- The report's tiers come from an open-source classification of Microsoft's enterprise access model. Its license notice is in the skill's `scripts` folder.
+- No new permissions are needed.
+
 ## 1.1.0 (2026-12-15, preview)
 
 - The SharePoint permissions report names the team behind each private and shared channel's site, says which kind of channel it is, and lists the site right after its team's own site.
