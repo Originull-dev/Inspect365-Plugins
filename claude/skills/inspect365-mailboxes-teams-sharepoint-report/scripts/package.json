@@ -1,16 +1,16 @@
 {
- "version": "1.2.0",
+ "version": "1.2.1",
  "environment": "us-production",
  "built": "2026-12-15",
  "files": {
-  "SKILL.md": "ccf932dd68069988a531533865c297dc84ee228f2b9b18114f40bc718265bbd5",
+  "SKILL.md": "775a1b2b9816c2c0a7ac5e5f2e0ea3e6b513e47652857bf6fff946c876c31db0",
   "scripts/check_facts.py": "bd73a2acf301a4da894a9705a48f11cc816976e0ad3aa36dd24073ad7f0b59f4",
   "scripts/collaboration_deep_dive_build.py": "fe70eb572b4847faf82607d7468f75d9e17b1ed636d179118b9b386074bf10ab",
   "scripts/common.py": "f4d469238b7aba8a24c6454385475a5b384083eff74ddabdbf53ada45c3a2dbf",
   "scripts/recipes.json": "e46d1f2a3131efd6e7198369f19b3bdd6ac5d213f6a6933dca677e09c64ed1cf",
   "scripts/render_report.py": "6d604e1f695acfa9fd15bc88c8a8b1b2e0608dfca65d78d36ed24d1f9c2fbcb8",
   "scripts/report-template.html": "ec9a26428463c8742d34af23e8271d3819bcfe632b1574f91407218e0772c513",
-  "scripts/report.py": "3213343a7ee9443d2df19b01b516d177298055f163f9b6d41c48a4ff0c58028f",
+  "scripts/report.py": "1f93a101e4382d0c9dcc42afb75b87bdc368e889196b72e3c5924e28cbe71ab4",
   "scripts/save_input.py": "f37e4d8359ea58813125c10f9a9a43d6bd40fa0c73ed2c5b49d1ded634436145"
  }
 }

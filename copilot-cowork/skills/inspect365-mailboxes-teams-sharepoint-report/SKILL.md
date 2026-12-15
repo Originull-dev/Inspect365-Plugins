@@ -4,7 +4,7 @@ description: Build the Inspect 365 mailboxes, Teams and SharePoint report for on
 license: Proprietary
 metadata:
   author: Inspect 365
-  version: "1.2.0"
+  version: "1.2.1"
 ---
 
 

@@ -4,7 +4,7 @@ description: Build the Inspect 365 Entra apps report for one tenant from fixed q
 license: Proprietary
 metadata:
   author: Inspect 365
-  version: "1.2.0"
+  version: "1.2.1"
 ---
 
 

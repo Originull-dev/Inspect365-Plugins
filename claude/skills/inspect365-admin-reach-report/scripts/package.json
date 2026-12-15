@@ -1,18 +1,18 @@
 {
- "version": "1.2.0",
+ "version": "1.2.1",
  "environment": "us-production",
  "built": "2026-12-15",
  "files": {
-  "SKILL.md": "9e5e9a64f1878d5be98cd2c8435d9537d4e3c9ac282a6d5be4e6b1288cbad60d",
+  "SKILL.md": "40616443242c40e098beed2dea15de7e9d9cc70bd790c02c43bdfe62bd751834",
   "scripts/THIRD-PARTY-NOTICES.md": "e9f579a3b66e725607e2acbaf9478bdca58708e1dcb89951f1f8d610e2e0f248",
-  "scripts/admin_reach_build.py": "5664b83e8affebc33e40ee3487da3c6086e404f4a683ad756e4a77ea0357c399",
+  "scripts/admin_reach_build.py": "8866b836e808bc6b24bdea5d5b93de76a9e3fd4808454b975ea9e6c8fe15d54b",
   "scripts/check_facts.py": "bd73a2acf301a4da894a9705a48f11cc816976e0ad3aa36dd24073ad7f0b59f4",
   "scripts/common.py": "f4d469238b7aba8a24c6454385475a5b384083eff74ddabdbf53ada45c3a2dbf",
-  "scripts/recipes.json": "e3ba87455abdcdbb0683d5b6dee0fa2be397162ca1cc1552a51db6be3f772575",
+  "scripts/recipes.json": "de7c1e29dbc815ab1cdaebed3126eb056f4c752e6b19218f9b98a00d1d784452",
   "scripts/render_report.py": "6d604e1f695acfa9fd15bc88c8a8b1b2e0608dfca65d78d36ed24d1f9c2fbcb8",
   "scripts/report-template.html": "ec9a26428463c8742d34af23e8271d3819bcfe632b1574f91407218e0772c513",
-  "scripts/report.py": "4b40db5750329d4106a961464d576e787f9139d7650c10fdd14915ff0783ebaf",
+  "scripts/report.py": "d71eba4a3354ce5b09329d00cb553a0b92757d6bcf7ec75a57c761f93c92f17a",
   "scripts/save_input.py": "f37e4d8359ea58813125c10f9a9a43d6bd40fa0c73ed2c5b49d1ded634436145",
-  "scripts/tiers.json": "0d75ce0792fea8383b2890ae5cb82edeaf8addae3ce6075437cad6758b608659"
+  "scripts/tiers.json": "df0bf9e81f18b274986869a2809245f03333a0c1f195d1b41d45f872aabb4e1a"
  }
 }

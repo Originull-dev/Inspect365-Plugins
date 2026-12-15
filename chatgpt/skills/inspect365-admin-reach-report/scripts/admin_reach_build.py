@@ -1,4 +1,4 @@
-"""Admin reach recipe (folder admin_reach, id admin-reach), v0.4.1. Built from saved query results with no model.
+"""Admin reach recipe (folder admin_reach, id admin-reach), v0.4.2. Built from saved query results with no model.
 
     python3 skills/inspect365-report-recipes/recipes/admin_reach/build.py <run-dir>
     python3 skills/inspect365-report-recipes/render_report.py <run-dir> [--brand <profile.json>]
@@ -40,6 +40,10 @@ the parts listed in PARTS below. rules-basis.md gives the rule and what was chec
 
 0.4.1 (2026-12-15): the footer says the tiers come from an open-source classification without naming it, as the other reports
 name no outside source. The license notice beside tiers.json still names it, which is what the license asks.
+
+0.4.2 (2026-12-15): Tenant Governance Administrator moves to the first level. The role alone can invite another tenant to govern
+this one and accept its request, and the request can carry any built-in admin role. tiers.json is rebuilt from both sources as
+of that day: no role changed, and 29 application permissions are new.
 
 Application permissions come from each API's list of assigned apps and are matched on appRoleId, because the permission name in
 an app's own list is wrong for seven Graph families. run.json "answers" may hold "emergencyAccounts", a list of user principal
@@ -90,8 +94,8 @@ PARTS = [
     ('other', 'Other Microsoft 365 services', (
         'AI Interaction', 'Approval Workflows', 'Azure DevOps', 'Backup and Restore', 'Business Apps Management', 'Business Scenarios',
         'Cloud Infrastructure Entitlement Management', 'Copilot', 'Customer Booking', 'DevOps Operations', 'Dynamics 365', 'Education',
-        'External Connectors', 'Governance Insights', 'Industry Data', 'Learning', 'Microsoft 365 Backup', 'Microsoft 365 Platform Management',
-        'Microsoft 365 Platform Operations', 'Microsoft 365 Support Operations', 'Microsoft Copilot', 'Microsoft Dragon', 'Microsoft Edge',
+        'External Connectors', 'Governance Insights', 'Graph Connectors', 'Industry Data', 'Learning', 'Microsoft 365 Backup', 'Microsoft 365 Platform Management',
+        'Microsoft 365 Platform Operations', 'Microsoft 365 Support Operations', 'Microsoft Copilot', 'Microsoft Dragon', 'Microsoft Edge', 'Microsoft Forms',
         'Microsoft People', 'Microsoft Places', 'Microsoft Search', 'Microsoft Viva', 'People', 'Power BI Administration', 'Printer Management',
         'Support and Service Health', 'Tasks and Planner', 'User Hardware Management', 'Verified Credentials', 'Verified ID', 'Virtual Visits',
         'Viva Engage', 'Yammer')),
@@ -174,7 +178,7 @@ if sys.argv[1:] == ['--parts']:  # the full list, for parts-list.md: python3 bui
         print('## Areas with no part yet, listed above as other services\n\n' + ', '.join(sorted(NO_PART)))
     sys.exit(0)
 
-R = Report(__file__, 'admin-reach', '0.4.1', 'Admin reach report')
+R = Report(__file__, 'admin-reach', '0.4.2', 'Admin reach report')
 D, fact, when, day = R.D, R.fact, R.when, R.day
 # Microsoft tenants that publish apps, the same list as the app access recipe.
 MICROSOFT_TENANTS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47',
@@ -188,6 +192,7 @@ CONTROL_ROLES = {
     'e8611ab8-c189-46e8-94e1-60213ab1f814': 'can assign any admin role, Global Administrator included',                  # Privileged Role Administrator
     '7be44c8a-adaf-4e2a-84d6-ab2649e08a13': 'can reset the password and sign-in methods of any account, Global Administrators included',  # Privileged Authentication Administrator
     'e00e864a-17c5-4a4b-9c06-f5b95a8d5bd8': 'can reset any password, Global Administrators included',                    # Partner Tier2 Support
+    '1981f584-96e9-4a6f-95b0-f522373f8fae': 'can let another tenant govern this one, with any admin role, Global Administrator included',  # Tenant Governance Administrator
 }
 ROLES_VIA_PIM = 'can assign admin roles through Privileged Identity Management'
 PERMISSIONS_VIA_PIM = 'can grant itself or another app any permission through Privileged Identity Management'

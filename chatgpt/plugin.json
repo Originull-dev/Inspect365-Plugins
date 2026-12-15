@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "inspect365",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Findings, users, devices and apps across the Microsoft 365 tenants you manage, from Inspect 365.",
   "author": {
     "name": "Originull Corp",

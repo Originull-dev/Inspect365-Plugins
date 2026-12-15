@@ -2,6 +2,12 @@
 
 All three plugins share a version number, and every release carries all three.
 
+## 1.2.1 (2026-12-15, preview)
+
+- The admin reach report now lists Tenant Governance Administrator under Can run the tenant. Version 1.2.0 listed it under Other Tier 0. The role can let another tenant govern this one with any admin role, Global Administrator included. If you built the report with 1.2.0 for a tenant that uses this role, build it again.
+- The report's tier list is up to date as of December 15, 2026, with 29 more application permissions.
+- No new permissions are needed, and the other reports are unchanged.
+
 ## 1.2.0 (2026-12-15, preview)
 
 - A new report, admin reach: every account, group and app with admin access to a tenant, in four levels by how far that access reaches. The levels are can run the tenant, one step away, other Tier 0 and Tier 1, and the report explains each one at the top. Ask for the admin reach report and its skill builds it.
