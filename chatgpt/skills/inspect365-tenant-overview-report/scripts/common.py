@@ -138,7 +138,8 @@ class Report:
             if not p.exists():
                 sys.exit(f'missing input {p.name}: run query {q["id"]} first')
             data = json.load(open(p))
-            if q['tool'] == 'query' and 'resultCount' in data and data['resultCount'] != data.get('totalCount'):
+            if (q['tool'] == 'query' and not q.get('firstPageOnly') and 'resultCount' in data
+                    and data['resultCount'] != data.get('totalCount')):
                 sys.exit(f'{q["id"]} holds {data["resultCount"]} of {data["totalCount"]} rows; save every page before building')
             self.IN[q['id']] = data
         self.digest = hashlib.sha256(json.dumps(self.IN, sort_keys=True).encode()).hexdigest()

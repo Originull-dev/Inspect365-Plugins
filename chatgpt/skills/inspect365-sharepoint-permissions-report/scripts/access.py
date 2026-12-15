@@ -4,8 +4,13 @@ The model and the flat report page for the recipe `sharepoint-permissions`. buil
 explorer.py builds the second page, the Explorer, from the same model.
 
 How the data is read (the rules are written into the report's notes too):
-- Sites: every SharePoint site but OneDrive, grouped by what each is connected to: SharePoint only, a Microsoft 365
-  group that is not in Teams, or Teams (Teams-connected sites and Teams channel sites).
+- Sites: every SharePoint site but OneDrive, grouped by what each is connected to, in the app's words: SharePoint only,
+  a Microsoft 365 group that has no team, or Teams (a team's own site, and the sites of its private and shared channels).
+  A channel site names its team (relatedM365GroupId) and its kind (channelType) and is listed after its team's own site.
+  Where either is missing the report says it doesn't know; it never guesses a team from a site's name.
+- An account or group SharePoint still lists is marked as the app marks it, from the grant's accessReason: deleted,
+  disabled or unverified. An account of another organization, such as an outside member of a shared channel, has no
+  record in this tenant and can still get in, so it is marked as that and not as gone.
 - A library that inherits has the access of the web it inherits from (inheritsFromId), so it points there. A library
   with its own permissions lists its own grants only. Site collection administrators always appear, because they keep
   Full Control everywhere.
@@ -53,8 +58,10 @@ def app_url(kind, oid, tab=None):
 # What a site is connected to decides where its access is managed (learn.microsoft.com/sharepoint/teams-connected-sites,
 # learn.microsoft.com/sharepoint/modern-experience-sharing-permissions). "Team site, private group" doesn't say
 # whether a site is SharePoint only or tied to Teams, or where to go to manage it.
-CATEGORIES = [('sp', 'SharePoint only'), ('group', 'Microsoft 365 group sites, not in Teams'), ('teams', 'Teams-connected and channel sites')]
-PLURAL = {'sp': 'SharePoint-only sites', 'group': 'Microsoft 365 group sites not in Teams', 'teams': 'Teams-connected and channel sites'}
+CATEGORIES = [('sp', 'SharePoint only'), ('group', 'Microsoft 365 group'), ('teams', 'Teams and Teams channels')]
+PLURAL = {'sp': 'SharePoint-only sites', 'group': 'Microsoft 365 group sites with no team', 'teams': 'Teams and Teams channel sites'}
+CHANNEL_KINDS = {'private': 'Private channel', 'shared': 'Shared channel'}
+CANT = {'accountNotFound': 'deleted', 'accountUnverified': 'unverified'}  # accessReason -> the app's word after the name
 DEFAULT_KINDS = ('sp', 'group', 'teams')  # every kind: the pull holds all of it, and the Explorer lets readers pick
 
 
@@ -311,6 +318,17 @@ class Model:
         for s in d['sites']:
             if s.get('entraGroup.id') and s.get('entraGroup.displayName'):
                 self.group_names.setdefault(s['entraGroup.id'], s['entraGroup.displayName'])
+        for t in d.get('teams', []):
+            if t.get('id') and t.get('displayName'):
+                self.group_names.setdefault(t['id'], t['displayName'])
+        self.has_reasons = any('accessReason' in g for g in d['grants'])  # a pull from before plugin 1.1.0 has none
+        self.own_site = {}  # group id -> the group's or team's own site
+        for s in d['sites']:
+            if s.get('entraGroup.id'):
+                self.own_site.setdefault(s['entraGroup.id'], s)
+        for t in d.get('teams', []):
+            if t.get('id') and t.get('sharepointSite.siteId') in self.sites:
+                self.own_site.setdefault(t['id'], self.sites[t['sharepointSite.siteId']])
 
     def root(self, site_id):
         roots = [s for s in self.by_site.get(site_id, []) if s.get('isRootWeb')]
@@ -335,6 +353,25 @@ class Model:
         if tpl.startswith('SITEPAGEPUBLISHING'):
             return 'communication'
         return 'other'
+
+    def channel_team(self, site):
+        """(the team's group id, the team's name) of a channel site; None for what the data doesn't say."""
+        gid = (self.root(site['id']) or {}).get('relatedM365GroupId')
+        return gid, self.group_names.get(gid) if gid else None
+
+    def channel_kind(self, site):
+        """'Private channel', 'Shared channel', or 'Teams channel' when the kind isn't known."""
+        return CHANNEL_KINDS.get((self.root(site['id']) or {}).get('channelType'), 'Teams channel')
+
+    def order(self, site, kind):
+        """Where a site goes in its group of sites: by name, with a channel site right after its team's own site."""
+        name = (site.get('displayName') or '').lower()
+        if kind == 'channel':
+            gid, team = self.channel_team(site)
+            base = (self.own_site.get(gid) or {}).get('displayName') or team
+            if base:
+                return base.lower(), 1, name
+        return name, 0, name
 
     def archived_team_name(self, site):
         """An archived site carries no group link, so the only hint it was a Teams site is a team with the same name."""
@@ -396,8 +433,17 @@ class Model:
                                     'upn': g.get('userPrincipalName') or (u or {}).get('userPrincipalName') or '',
                                     'external': bool(g.get('isExternal')),
                                     'disabled': (u or {}).get('accountEnabled') is False,
-                                    'notInDirectory': g.get('hasUserDocument') is False,
+                                    'cant': None, 'otherOrg': False,
                                     'oid': g.get('principalId') if u else None}
+        p = self.people_reg[key]
+        if not self.has_reasons:
+            p['cant'] = p['cant'] or ('not in Entra' if g.get('hasUserDocument') is False else None)
+        else:
+            word = CANT.get(g.get('accessReason'))  # one account's records can differ, and deleted says the most
+            if word == 'deleted' or (word and not p['cant']):
+                p['cant'] = word
+            if g.get('hasUserDocument') is False and g.get('accessState') == 'effective':
+                p['otherOrg'] = True
         return key
 
     def _group(self, g):
@@ -409,7 +455,9 @@ class Model:
                                           'title': g.get('title'), 'name': None, 'members': set(), 'memberCount': 0,
                                           'expansion': g.get('expansion')}
         info['memberCount'] = max(info['memberCount'], g.get('memberCount') or 0)
-        if g.get('expansion') == 'unresolved':
+        if g.get('accessReason') == 'groupNotFound':  # the group is gone and gives no one access, so nothing is unknown
+            info['expansion'] = 'gone'
+        elif g.get('expansion') == 'unresolved':
             info['expansion'] = 'unresolved'
         return key
 
@@ -562,7 +610,7 @@ class Model:
             head = ('at least ' if acc['partial'] else '') + f"{n} {'person' if named == 1 else 'people'}"
         tail = [f'{c:,} {label}' for c, label in (
             (sum(1 for k in acc['people'] if self.people_reg[k]['disabled']), 'disabled'),
-            (sum(1 for k in acc['people'] if self.people_reg[k]['notInDirectory']), 'not in Entra'),
+            *((sum(1 for k in acc['people'] if self.people_reg[k]['cant'] == word), word) for word in ('deleted', 'unverified', 'not in Entra')),
             (acc['unknown'], 'group unknown' if acc['unknown'] == 1 else 'groups unknown')) if c]
         if acc['partial'] and (acc['special']['org'] or acc['special']['everyone']):
             tail.append('a list is partial')
@@ -632,27 +680,31 @@ class Model:
         out = {'cat': 'sp', 'label': 'SharePoint only', 'detail': None, 'teams_url': None,
                # the app's own id for the site: the server's id, unless the pull came from another server than the
                # app the links open (then load_links() brings that app's ids by site address, and a site it lacks has no link)
-               'site_app': (app_url('sharepoint', self.prod_site_ids.get((site.get('webUrl') or '').rstrip('/').lower(), site['id']))
+               'site_app': (app_url('sharepoint', self.prod_site_ids.get((site.get('webUrl') or '').rstrip('/').lower(), site['id']), 'sites-libraries')
                             if not self.prod_site_ids or (site.get('webUrl') or '').rstrip('/').lower() in self.prod_site_ids else None),
                'group_app': None}
         if kind == 'teams':
-            out.update(cat='teams', label='Teams-connected site', detail=f'{vis.capitalize()} team' if vis else None,
+            out.update(cat='teams', label='Teams', detail=f'{vis.capitalize()} team' if vis else None,
                        connected=f"The team {gname} in Microsoft Teams" + (f" ({vis} team)" if vis else '') + ". This site holds the files of the team's standard channels.",
                        access="Managed in Teams: the team's owners and members are the site's owners and members. People can also be added to the site directly.",
-                       teams_url=self.team_urls.get(gid), group_app=app_url('group', gid, 'teams') if gid else None)
+                       teams_url=self.team_urls.get(gid), group_app=app_url('group', gid, 'sharepoint') if gid else None)
         elif kind == 'channel':
-            out.update(cat='teams', label='Teams channel site', detail='Private or shared channel',
-                       connected="A private or shared channel in Microsoft Teams. This site holds that channel's files.",
+            team_id, team = self.channel_team(site)
+            ck = self.channel_kind(site)
+            which = {'Private channel': 'A private channel', 'Shared channel': 'A shared channel'}.get(ck, 'A private or shared channel')
+            out.update(cat='teams', label='Teams channel', detail=ck if ck != 'Teams channel' else 'Private or shared channel',
+                       connected=which + (f' of the team {team}' if team else '') + " in Microsoft Teams. This site holds that channel's files.",
+                       teams_url=self.team_urls.get(team_id), group_app=app_url('group', team_id, 'sharepoint') if team_id else None,
                        access="Managed only in Teams: the channel's owners and members are the site's owners and members, and SharePoint shows the site's permissions read-only.")
         elif kind == 'group':
-            out.update(cat='group', label='Microsoft 365 group site, not in Teams', detail=f'{vis.capitalize()} group' if vis else None,
+            out.update(cat='group', label='Microsoft 365 group', detail=f'{vis.capitalize()} group' if vis else None,
                        connected=f"The Microsoft 365 group {gname}" + (f" ({vis})" if vis else '') + ". It has no team in Microsoft Teams.",
                        access="The group's owners and members are the site's owners and members, so access changes when the group changes. People can also be added to the site directly.",
-                       group_app=app_url('group', gid) if gid else None)
+                       group_app=app_url('group', gid, 'sharepoint') if gid else None)
         elif kind == 'orphanGroup':
-            out.update(cat='group', label='Microsoft 365 group site, not in Teams', detail='Group not found',
-                       connected="A Microsoft 365 group that isn't in the collected data.",
-                       access="The group's owners and members are the site's owners and members, as on any group site. People can also be added to the site directly.")
+            out.update(cat='group', label='Microsoft 365 group', detail='Not found',
+                       connected='A Microsoft 365 group that no longer exists in Entra.',
+                       access='The access the group gave is gone, so only what is set on the site itself still works.')
         else:
             out.update(detail=self.kind_label(site, kind),
                        connected="Not connected to a Microsoft 365 group or to Microsoft Teams.",
@@ -660,9 +712,9 @@ class Model:
         return out
 
     def listed(self, include_teams=False):
-        """(sites the report lists, Teams-connected and channel sites left out, archived sites, kind by site id)."""
-        sites = sorted(self.d['sites'], key=lambda s: (s.get('displayName') or '').lower())
-        kinds = {s['id']: self.site_kind(s) for s in sites}
+        """(sites the report lists, Teams and channel sites left out, archived sites, kind by site id)."""
+        kinds = {s['id']: self.site_kind(s) for s in self.d['sites']}
+        sites = sorted(self.d['sites'], key=lambda s: self.order(s, kinds[s['id']]))
         out = ('archived',) if include_teams else ('teams', 'channel', 'archived')
         return ([s for s in sites if kinds[s['id']] not in out],
                 [] if include_teams else [s for s in sites if kinds[s['id']] in ('teams', 'channel')],
@@ -676,9 +728,10 @@ class Model:
         vis = (self.group_vis.get(site.get('entraGroup.id')) or '').lower()
         tpl = ((self.root(site['id']) or {}).get('webTemplate') or '').upper()
         if kind == 'teams':
-            return 'Teams-connected site' + (f', {vis} team' if vis else '')
+            return 'Team site' + (f', {vis} team' if vis else ', in Teams')
         if kind == 'channel':
-            return 'Channel site'
+            team, ck = self.channel_team(site)[1], self.channel_kind(site)
+            return ('Channel' if ck == 'Teams channel' else ck) + ' site' + (f' of {team}' if team else '')
         if kind == 'group':
             return f'Team site, {vis} group' if vis else 'Team site, Microsoft 365 group'
         if kind == 'orphanGroup':
@@ -780,7 +833,7 @@ ICONS = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true"
          '</defs></svg>')
 ORG_ICON = '<svg class="ic" aria-hidden="true"><use href="#i-org"/></svg>'
 BROKEN_ICON = '<svg class="ic" aria-hidden="true"><use href="#i-broken"/></svg>'
-UNIQUE_CHIP = f'<span class="chip uniq">{BROKEN_ICON}Unique permissions: inheritance broken</span>'
+UNIQUE_CHIP = f'<span class="chip uniq">{BROKEN_ICON}Broken inheritance</span>'
 INLINE = 12  # a grant that names up to this many people prints them; a longer list is collapsed
 ROLE = {'owners': 'Owners', 'members': 'Members', 'visitors': 'Visitors'}
 USED = defaultdict(set)  # group -> the webs and libraries of this report that grant it
@@ -802,8 +855,8 @@ def anchor(gk):
 def person_html(m, key):
     p = m.people_reg[key]
     flags = ''.join(f'<span class="flag">{f}</span>' for f, on in
-                    (('guest', p['external']), ('disabled', p['disabled']), ('not in Entra', p['notInDirectory'])) if on)
-    name = (f'<a class="ext" href="{e(app_url("identity", p["oid"]))}" target="_blank" rel="noopener">{e(p["name"])}</a>'
+                    (('guest', p['external']), ('disabled', p['disabled']), (p['cant'], p['cant']), ('another organization', p['otherOrg'])) if on)
+    name = (f'<a class="ext" href="{e(app_url("identity", p["oid"], "sharepoint"))}" target="_blank" rel="noopener">{e(p["name"])}</a>'
             if MSP and p.get('oid') else e(p['name']))
     return f'{name}{flags}' + (f'<span class="sub">{e(p["upn"])}</span>' if p['upn'] else '')
 
@@ -830,6 +883,8 @@ def who_cell(m, r, sec_id):
         info, n = m.group_reg[gk], len(m.group_reg[gk]['members'])
         if info['expansion'] == 'unresolved':
             name, state = e(m.group_name(gk)), '<span class="flag">members unknown</span>'
+        elif info['expansion'] == 'gone':
+            name, state = e(m.group_name(gk)), '<span class="flag">deleted</span>'
         elif not n:
             name, state = e(m.group_name(gk)), ' (no members)'
         else:
@@ -842,12 +897,11 @@ def who_cell(m, r, sec_id):
         parts.append('<span class="way"><span class="flag" style="margin-left:0">list is partial</span></span>')
     if not parts and r.get('empty'):
         if r.get('system') and r.get('members') == len(r['system']):
-            return (f'<span class="empty">No person: its only member is SharePoint\'s own {e(_join(r["system"]))}. '
-                    'Anyone added to this group gets this level here.</span>')
+            return f'<span class="empty">No person: its only member is SharePoint\'s own {e(_join(r["system"]))}.</span>'
         if r.get('members'):
             return (f'<span class="empty">No one this report lists: the group has {num(r["members"], "member")}, none of them a person '
-                    'or group. Anyone added to it gets this level here.</span>')
-        return '<span class="empty">No one today. Anyone added to this group gets this level here.</span>'
+                    'or group.</span>')
+        return '<span class="empty">No one.</span>'
     return ''.join(parts) or '<span class="empty">None.</span>'
 
 
@@ -928,7 +982,7 @@ def conn_block(c, url):
     links = [f'<a href="{e(url)}" target="_blank" rel="noopener">Open the site</a>' if url else '',
              f'<a href="{e(c["teams_url"])}" target="_blank" rel="noopener">Open in Teams</a>' if c.get('teams_url') else '',
              f'<a href="{e(c["site_app"])}" target="_blank" rel="noopener">Open in Inspect 365</a>' if MSP and c.get('site_app') else '',
-             (f'<a href="{e(c["group_app"])}" target="_blank" rel="noopener">Open the {"team" if c["cat"] == "teams" else "group"} in Inspect 365</a>'
+             (f'<a href="{e(c["group_app"])}" target="_blank" rel="noopener">Open the {"team's group" if c["cat"] == "teams" else "group"} in Inspect 365</a>'
               if MSP and c.get('group_app') else '')]
     return (f'<div class="conn"><p><b>Connected to:</b> {e(c["connected"])}</p><p><b>Access:</b> {e(c["access"])}</p>'
             f'<div class="lk">{"".join(x for x in links if x)}</div></div>')
@@ -937,6 +991,8 @@ def conn_block(c, url):
 def build(kinds_wanted=DEFAULT_KINDS, msp=False):
     global MSP
     MSP = msp
+    import additions  # site summary, public group sites, by name, guests, group creation
+    facts, anchors = {}, {}
     d = load()
     m = Model(d)
     USED.clear()
@@ -952,7 +1008,7 @@ def build(kinds_wanted=DEFAULT_KINDS, msp=False):
     excluded = [s for s in listed if conns[s['id']]['cat'] not in want]
     left_out = [c for c, _ in CATEGORIES if c not in want and any(conns[s['id']]['cat'] == c for s in excluded)]
     order = {c: i for i, (c, _) in enumerate(CATEGORIES)}
-    kept.sort(key=lambda s: (order[conns[s['id']]['cat']], (s.get('displayName') or '').lower()))
+    kept.sort(key=lambda s: (order[conns[s['id']]['cat']], *m.order(s, kinds[s['id']])))
     sites = d['sites']
     run_times = sorted({(r.get('siteStatus.collectedAt') or '')[:16] for r in d['securables'] if r.get('isRootWeb') and r.get('siteStatus.collectedAt')})
     summary = {'sites': len(sites), 'kept': len(kept), 'excludedTeams': sum(kinds[s['id']] == 'teams' for s in excluded),
@@ -997,7 +1053,9 @@ def build(kinds_wanted=DEFAULT_KINDS, msp=False):
         if site_open:
             summary['openToEveryoneSites'] += 1
             chips.append(f'<span class="chip mark">{ORG_ICON}Open to everyone in the organization</span>')
-        parts.append(f'<div class="chips">{"".join(chips)}</div>{conn_html}')
+        f = facts[anchor_id] = additions.site_facts(m, s, kinds[sid])
+        anchors[sid] = anchor_id
+        parts.append(f'<div class="chips">{"".join(chips)}</div>' + additions.facts_html(m, f) + conn_html)
         parts.append(access_block(m, root, 'site', m.is_public(s), role_placeholders(m, sid, acc)))
         # webs (root and subsites) and their libraries
         webs = [w for w in m.by_site[sid] if w.get('kind') == 'web']
@@ -1052,6 +1110,7 @@ def build(kinds_wanted=DEFAULT_KINDS, msp=False):
     built = (f'Built only from Inspect 365 data, read {read_at} UTC. This copy is for the MSP: names and Open in Inspect 365 link '
              'to the site, group, team or person in Inspect 365.' if MSP else f'Built from data collected {read_at} UTC.')
     run_note = latest_run_note(d)
+    extras_at = d.get('_meta', {}).get('extrasRead') or 'with the permissions'
     if run_note:
         print('collection:', run_note.strip())
     sources = ', '.join(['sharepoint-sites', 'sharepoint-securables', 'sharepoint-grants', 'sharepoint-site-groups']
@@ -1065,8 +1124,8 @@ def build(kinds_wanted=DEFAULT_KINDS, msp=False):
         kind = {'m365Group': f"Microsoft 365 group, {'owners' if info['claim'] == 'owners' else 'members'}",
                 'directoryRole': 'Microsoft Entra role', 'entraGroup': 'Microsoft Entra group'}[info['kind']]
         ppl = sorted(info['members'], key=lambda k: (m.people_reg[k]['name'] or '').lower())
-        glink = (f' <a class="ext" href="{e(app_url("group", info["id"]))}" target="_blank" rel="noopener">Open in Inspect 365</a>'
-                 if MSP and info['kind'] in ('m365Group', 'entraGroup') and info.get('id') else '')
+        glink = (f' <a class="ext" href="{e(app_url("group", info["id"], "sharepoint"))}" target="_blank" rel="noopener">Open in Inspect 365</a>'
+                 if MSP and info['kind'] in ('m365Group', 'entraGroup') and info.get('id') and info['expansion'] != 'gone' else '')
         grp.append(f'<div class="grp" id="{anchor(gk)}"><b>{e(m.group_name(gk))}</b>{glink}'
                    f'<span class="sub">{e(kind)}: {num(len(ppl), "person", "people")}, granted on {num(len(USED[gk]), "site or library", "sites and libraries")} here</span>'
                    f'<details{" open" if len(ppl) <= INLINE else ""}><summary>{"People" if len(ppl) <= INLINE else f"Show the {len(ppl):,} people"}</summary>'
@@ -1086,42 +1145,51 @@ def build(kinds_wanted=DEFAULT_KINDS, msp=False):
 
     def toc_row(a, n, st, everyone, own, cat):
         marks = ('' if st == 'ok' else ' <span class="flag">unknown</span>') + (' <span class="flag">everyone</span>' if everyone else '') \
-            + (f' <span class="flag u">{own} unique</span>' if own else '')
+            + (f' <span class="flag u">inheritance broken in {own}</span>' if own else '')
         return f'<div><a href="#{a}">{e(n)}</a>{marks}</div>'
 
     head = f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="color-scheme" content="light"><title>SharePoint permissions: {e(TENANT_NAME)}</title><style>{CSS}</style></head><body>{ICONS}
+<meta name="color-scheme" content="light"><title>SharePoint permissions: {e(TENANT_NAME)}</title><style>{CSS}{additions.CSS}</style></head><body>{ICONS}
 <header><div class="wrap"><div class="doc">SharePoint permissions report</div><h1>{e(TENANT_NAME)}</h1>
 <p class="lede">{scope} library is granted to: the group, its permission level and how
-many people it brings. Each group's people are listed once, under Groups at the end. A library with unique permissions lists only its own grants.
+many people it brings. Each group's people are listed once, under Groups at the end. A library with broken inheritance lists only its own grants.
 {e(built)}{e(run_note)}</p>
 <div class="strip"><div><div class="fig">{summary['kept']}</div><span class="legend">Sites listed</span></div>
 {f'<div><div class="fig">{len(excluded)}</div><span class="legend">{e(left_words)} left out</span></div>' if excluded else ''}
 <div><div class="fig">{summary['libraries']}</div><span class="legend">Document libraries</span></div>
-<div><div class="fig">{summary['ownPermissions']}</div><span class="legend">With unique permissions</span></div>
+<div><div class="fig">{summary['ownPermissions']}</div><span class="legend">Libraries with broken inheritance</span></div>
 <div><div class="fig">{summary['openToEveryoneSites']}</div><span class="legend">Sites open to everyone in the organization</span></div>
-<div><div class="fig">{summary['archived'] + summary['noRootWeb'] + summary['failed']}</div><span class="legend">Sites with unknown permissions</span></div></div>
+<div><div class="fig">{summary['archived'] + summary['noRootWeb'] + summary['failed']}</div><span class="legend">Sites with unknown permissions</span></div>
+<div><div class="fig">{sum(1 for f in facts.values() if f['public'] and f['org'])}</div><span class="legend">Public group sites open to everyone</span></div>
+<div><div class="fig">{sum(1 for f in facts.values() if len(f['owners']) <= 1)}</div><span class="legend">Sites with one owner or none</span></div>
+<div><div class="fig">{len({k for f in facts.values() for k in f['guests']})}</div><span class="legend">Guests with access</span></div>
+<div><div class="fig">{len({k for f in facts.values() for k, _, _ in f['direct']})}</div><span class="legend">People granted access directly</span></div></div>
+{additions.tenant_line(d)}
 </div></header>
+{additions.public_org_html(m, facts, anchors, summary['openToEveryoneSites'])}
+{additions.owners_html(m, facts, anchors)}
 <section><div class="wrap"><h2>How to read this</h2>
 <ul class="plain read" style="margin-top:8px">
 <li><b>Everyone in the organization</b> is SharePoint's "Everyone except external users": every member account in the tenant ({m.members_enabled:,} enabled today) and no guests. It is shown first on a site or library and counted in every total, not listed person by person. {summary['openToEveryoneSites']} sites and {summary['openToEveryoneLibraries']} document libraries here are open to it. <b>Everyone</b>, and SharePoint's "All users", reaches every account in the organization, and guests too if the tenant gives guests that claim, which this report can't see.</li>
 <li><b>Granted to.</b> SharePoint gives access to groups, so each row is one grant: the SharePoint group, its permission level and how many people it brings. The site's <b>Owners, Members and Visitors</b> groups are marked. People named in a group are printed. An Entra or Microsoft 365 group is one line with its count, and its people are listed once under <a href="#groups">Groups</a>. On a Microsoft 365 group's site, the group's owners are the site's owners and site admins, and its members are in the Members group.</li>
-<li><b>Site admins</b> (site collection administrators) have Full Control on everything in the site, including libraries with unique permissions.</li>
-<li>A library that <b>inherits</b> has the same access as its site (or subsite). A library with <b>unique permissions</b> has had its inheritance broken and lists only its own grants. It started as a copy of the site's permissions: where it kept the site's groups, people added to those groups get in here too, and a group or person added to the site later does not.</li>
+<li><b>Site admins</b> (site collection administrators) have Full Control on everything in the site, including libraries with broken inheritance.</li>
+<li><b>Broken inheritance.</b> A library or subsite normally <b>inherits</b> its permissions from the site above it, so it has the same access. When someone breaks that inheritance, it keeps a copy of the site's permissions as they were and is managed on its own from then on, so it can end up open to more people than the site, or fewer. SharePoint calls this unique permissions. A library with broken inheritance lists only its own grants. Where it kept the site's groups, people added to those groups get in here too; a group or person added to the site later does not.</li>
 <li><b>Levels</b> are SharePoint's permission levels as each site has them: Full Control, Edit, Contribute, Read and others. A custom level, or a default level someone changed, says what it allows.</li>
-<li><b>Counts</b> include accounts marked disabled or not in Entra, which can't sign in; the count says how many. Where a group's members aren't known the group is marked "members unknown" and the count is a minimum.</li>
-{empty_li}<li><b>What a site is connected to</b> decides where its access is managed, and each site says which, with a link to open it. <b>SharePoint only</b> sites, such as communication sites and team sites with no Microsoft 365 group, are managed in SharePoint, on the site itself, through its Owners, Members and Visitors groups or by adding people directly. A <b>Microsoft 365 group site, not in Teams</b> takes its owners and members from the group, so access changes when the group changes; on a public group's site SharePoint also puts Everyone except external users in the Members group with Edit, unless someone changed it. A <b>Teams-connected site</b> holds a team's files, and its owners and members are the team's, managed in Teams. A <b>Teams channel site</b> holds one private or shared channel's files and can only be managed in Teams. {teams_read} The sites below are grouped the same way. OneDrive is not included.</li>
+<li><b>Names marked deleted, disabled or unverified.</b> SharePoint keeps its own list of who was given access, so an account or group can stay on it after it is gone from Entra. A <b>deleted</b> account or group, and a <b>disabled</b> account, can't get in. An <b>unverified</b> account can't be matched to one in Entra: it may have been deleted or renamed. The entries stay until someone removes them in SharePoint. <b>Another organization</b> marks a person from outside who has no account in this tenant, such as an outside member of a shared channel, and can get in.</li>
+<li><b>Counts</b> include accounts marked disabled, deleted or unverified; the count says how many. Where a group's members aren't known the group is marked "members unknown" and the count is a minimum.</li>
+{empty_li}<li><b>Site summary.</b> Under each site's name: whether its Microsoft 365 group is public or private; whether everyone in the organization can open it, and at what level; its last activity, the newer of the site's and its team's in Microsoft's usage report, marked when there has been none in 90 days; its <b>owners</b>, the people who can sign in and have Full Control on the site (site admins, the Owners group and anyone granted Full Control); the <b>guests</b> who can open the site or any library in it with broken inheritance; and the people <b>granted access directly</b>, by name and outside any group. Sites at a glance has the same for every site, and the sections that follow list the owners, guests and direct grants across sites.</li>
+<li><b>What a site is connected to</b> decides where its access is managed, and each site says which, with a link to open it. <b>SharePoint only</b> sites, such as communication sites and team sites with no Microsoft 365 group, are managed in SharePoint, on the site itself, through its Owners, Members and Visitors groups or by adding people directly. A <b>Microsoft 365 group</b> site with no team takes its owners and members from the group, so access changes when the group changes; on a public group's site SharePoint also puts Everyone except external users in the Members group with Edit, unless someone changed it. A <b>Teams</b> site holds a team's files, and its owners and members are the team's, managed in Teams. A <b>Teams channel</b> site holds one private or shared channel's files, lets in only that channel's owners and members, and can only be managed in Teams; it is listed after its team's own site. {teams_read} The sites below are grouped the same way. OneDrive is not included.</li>
 <li><b>Archived sites</b> keep their permissions, and get them back unchanged if the site is reactivated, but SharePoint lets no one read them while archived, so they are listed as unknown.</li>
 <li><b>Not in this report:</b> permissions on individual folders and files, files shared directly with people, sharing links, and restricted access control policies. A folder or file inside a library can be open to more people than the library, or closed to some of them.</li>
-</ul><h3>Sites</h3>{''.join(f'<h4 class="tg">{label} ({sum(1 for x in toc if x[5] == cat)})</h4><div class="toc">' + ''.join(toc_row(*x) for x in toc if x[5] == cat) + '</div>' for cat, label in CATEGORIES if any(x[5] == cat for x in toc))}
-</div></section>"""
-    tail = f"""<section id="groups"><div class="wrap"><h2>Groups</h2>
+</ul></div></section>
+<section id="glance"><div class="wrap"><h2>Sites at a glance</h2>{additions.glance_html(m, toc, facts)}</div></section>"""
+    tail = additions.by_name_html(m, facts, anchors) + additions.guests_html(m, facts, anchors, extras_at) + f"""<section id="groups"><div class="wrap"><h2>Groups</h2>
 <p class="note">Every Entra group, Microsoft 365 group and Microsoft Entra role that brings people into a site or library above, once, with its people.</p>
 {''.join(grp) or '<p class="empty">No groups.</p>'}</div></section>
 <section><div class="wrap"><h2>Archived sites: permissions unknown</h2>
 <p class="note">These {len(archived)} sites are archived with Microsoft 365 Archive, so SharePoint lets no one read their permissions, and their
 owners, members and libraries are unknown, not empty. The collected data keeps no Microsoft 365 group or team link for an archived site, so it can't
-say which were Teams-connected sites. {summary['archivedTeamName']} of them share a name with a team, so most of those probably were.{dupe_note}</p>
+say which were Teams sites. {summary['archivedTeamName']} of them share a name with a team, so most of those probably were.{dupe_note}</p>
 <ul class="plain">{arch_items or '<li>None.</li>'}</ul></div></section>
 {f'<section><div class="wrap"><h2>Sites left out of this report</h2><p class="note">{e(teams_read)}</p><ul class="plain">{excl_items}</ul></div></section>' if excluded else ''}
 <footer><div class="wrap">Source: {'Inspect 365' if MSP else 'collected data'} ({sources}).

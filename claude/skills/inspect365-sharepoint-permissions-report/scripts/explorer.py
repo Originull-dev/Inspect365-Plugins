@@ -11,11 +11,12 @@ import pathlib
 
 if 'ref' not in globals():  # a caller that runs this source in its own namespace brings its own copy of the model
     import access as ref
+import additions  # the site summary, the Overview pages and who can create groups
 
 TEMPLATE = pathlib.Path(__file__).resolve().parent / 'explorer.html'
 
 
-def explorer_data(d, include_teams=True, msp=False, show=('sp', 'group')):
+def explorer_data(d, include_teams=True, msp=False, show=('sp', 'group', 'teams')):
     """The explorer's page data: people once, each group's people once, and per web or library only its grants."""
     m = ref.Model(d)
     for s in d['sites']:  # same naming rule as the report
@@ -30,9 +31,11 @@ def explorer_data(d, include_teams=True, msp=False, show=('sp', 'group')):
         if key not in pid:
             p = m.people_reg[key]
             pid[key] = len(people)
-            people.append({'n': p['name'], 'u': p['upn'], 'g': int(p['external']), 'd': int(p['disabled']), 'x': int(p['notInDirectory'])})
+            people.append({'n': p['name'], 'u': p['upn'], 'g': int(p['external']), 'd': int(p['disabled']), 'x': p['cant'] or ''})
+            if p['otherOrg']:
+                people[-1]['o'] = 1
             if msp and p.get('oid'):
-                people[-1]['iu'] = ref.app_url('identity', p['oid'])
+                people[-1]['iu'] = ref.app_url('identity', p['oid'], 'sharepoint')
         return pid[key]
 
     def group(gk):
@@ -53,7 +56,7 @@ def explorer_data(d, include_teams=True, msp=False, show=('sp', 'group')):
                 emp[sec['id']] = empties
         return (sec or {}).get('id')
 
-    sites_out, unread = [], []
+    sites_out, unread, facts = [], [], []
     for s in kept:
         k, root = kinds[s['id']], m.root(s['id'])
         name = s.get('displayName') or s.get('webUrl')
@@ -85,22 +88,25 @@ def explorer_data(d, include_teams=True, msp=False, show=('sp', 'group')):
         sites_out.append({'id': s['id'], 'n': name, 'url': s.get('webUrl'), 'c': c['cat'], 'kn': c['label'], 'dt': c['detail'],
                           'cn': c['connected'], 'ax': c['access'], 'tu': c['teams_url'],
                           'iu': c['site_app'] if msp else None, 'gu': c['group_app'] if msp else None, 'pub': int(m.is_public(s)),
-                          'teams': {'teams': 1, 'channel': 2}.get(k, 0), 'root': root['id'],
+                          'teams': {'teams': 1, 'channel': 2}.get(k, 0), 'what': m.kind_label(s, k), 'so': list(m.order(s, k)[:2]), 'root': root['id'],
                           'read': (root.get('siteStatus.lastSucceededAt') or '')[:10], 'webs': webs, 'libs': libs})
+        facts.append(additions.site_facts(m, s, k))
+        sites_out[-1].update(additions.explorer_site(facts[-1], person))
+    extra = additions.explorer_tenant(m, d, facts, person)
     groups_out = []
     for gk in groups:  # after every web and library is read, so each group's people are complete
         info = m.group_reg[gk]
         groups_out.append({'k': {'m365Group': 'm', 'directoryRole': 'r'}.get(info['kind'], 'e'), 'c': (info['claim'] or '')[:1],
                            'n': m.group_name(gk), 'm': sorted(person(k) for k in sorted(info['members'], key=str)),
-                           'x': 2 if info['expansion'] == 'unresolved' else 0 if info['members'] else 1})
+                           'x': 2 if info['expansion'] == 'unresolved' else 3 if info['expansion'] == 'gone' else 0 if info['members'] else 1})
     read = sorted({(r.get('siteStatus.collectedAt') or '')[:16].replace('T', ' ') for r in d['securables']
                    if r.get('isRootWeb') and r.get('siteStatus.collectedAt')})
     return {'tenant': ref.TENANT_NAME, 'read': read[-1] if read else '', 'membersEnabled': m.members_enabled, 'people': people,
             'groups': groups_out, 'acc': acc, 'emp': emp, 'sites': sites_out, 'unread': unread, 'msp': int(msp), 'show': list(show),
-            'vendor': 'Inspect 365' if msp else '', 'run': ref.latest_run_note(d),
+            'vendor': 'Inspect 365' if msp else '', 'run': ref.latest_run_note(d), 'x': extra,
             'cats': [[c, label] for c, label in ref.CATEGORIES],
             'archived': [{'n': s.get('displayName') or s.get('webUrl'), 'url': s.get('webUrl')} for s in archived],
-            'excluded': [{'n': s.get('displayName') or s.get('webUrl'), 'k': 'Teams channel site' if kinds[s['id']] == 'channel' else 'Teams-connected site'}
+            'excluded': [{'n': s.get('displayName') or s.get('webUrl'), 'k': 'Teams channel' if kinds[s['id']] == 'channel' else 'Teams'}
                          for s in excluded]}
 
 

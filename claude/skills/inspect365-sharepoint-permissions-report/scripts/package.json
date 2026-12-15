@@ -1,15 +1,16 @@
 {
- "version": "0.8.6",
+ "version": "1.1.0",
  "environment": "us-production",
- "built": "2026-11-25",
+ "built": "2026-12-15",
  "files": {
-  "SKILL.md": "06b3b8358f3f3f9974de444c859b504b710145fe13d227159fc02603ca0ea4b7",
-  "scripts/access.py": "bb7966f02c5e2b78e0a3273f7b458bced8a1f19eef09e47a71c344d6b0ce12d7",
-  "scripts/explorer.html": "4de817daaea8426fb16ab6b2a60ce0956272371a0d0e0b986fa2a76c29a77600",
-  "scripts/explorer.py": "c0cb32c437b120693858a173b3d895f9526384825434f9b61636bbced9a2504d",
-  "scripts/recipes.json": "6d0b0d9714a0e03ce67f7d0f547ab23528dada4b0dc0a3b8e252a05e6b3201e0",
+  "SKILL.md": "e561e4dd3683b354a01972a246a7abde0726adb584485bc4ccb4f2fc8ba2da03",
+  "scripts/access.py": "7d842f9366c30c1c2129f84b9a5663ad10c435f38aa9914a0a63b2b6c129fbce",
+  "scripts/additions.py": "aa100045e778ac00c49ff92bee741c7707b621dce1a4bbeb2b767c5d0f8e5f60",
+  "scripts/explorer.html": "4e41afee8723e7a55bc5528cc13bdc2866016ac375cd618b6bc1fca77fb509e4",
+  "scripts/explorer.py": "bf14d18248dd3f71eb709abfa7c83c68f365a51e34d849c922fc9fa9e71cf651",
+  "scripts/recipes.json": "25fef6d24f9cccb07a1b1737fb09075ad7bb6bf3f4bc8f3ae2afa558f19e715e",
   "scripts/save_input.py": "f37e4d8359ea58813125c10f9a9a43d6bd40fa0c73ed2c5b49d1ded634436145",
-  "scripts/sharepoint_permissions.py": "2cce324772c6e6a2f34e10236295b507a74c7094d7672676e1f4975bec90856f",
-  "scripts/sharepoint_permissions_build.py": "03e569f90a8df043a9a9ba1598b8ec655d2c131e6b46ee3ecb568ca35b44591f"
+  "scripts/sharepoint_permissions.py": "1660f13128fd20f680bb5598aec8034f27a1575c2c21d43115a9448e649d7f5e",
+  "scripts/sharepoint_permissions_build.py": "2c357248222d944a2ee76a5a20181dff1db96758a6516b65d603083d4c35a736"
  }
 }

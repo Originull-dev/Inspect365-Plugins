@@ -151,6 +151,34 @@ button.it:hover{background:var(--sheet-hi)}
 .tip{position:fixed;z-index:60;max-width:320px;background:var(--paper);border:1px solid var(--rule);border-radius:2px;box-shadow:0 6px 18px rgba(12,21,20,.16);padding:7px 10px;font-size:12px;pointer-events:none}
 .tip .tv{font-weight:650;font-size:12.5px}
 .tip .tl{color:var(--mute)}
+/* The figures in two rows of six, the site summary, the Overview pages */
+@media (min-width:1100px){.kpis{grid-template-columns:repeat(6,minmax(0,1fr))}.kpi:nth-child(6n){border-right:0}.kpi:nth-child(n+7){border-top:1px solid var(--row)}}
+.kpi .v.t{font-family:var(--sans);font-size:14px;line-height:1.3;font-weight:650;display:block;overflow-wrap:anywhere}
+.tline{font-size:12.5px;margin-top:10px;max-width:120ch}
+.k-view>.ic{color:var(--mute)}
+.vn{font-family:var(--mono);font-size:11px;color:var(--mute);flex:none}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px;border:1px solid var(--rule);border-radius:2px;background:var(--paper)}
+.facts>div{padding:9px 12px;border-right:1px solid var(--row);border-bottom:1px solid var(--row);min-width:0}
+.facts>div:nth-child(3n){border-right:0}
+.facts>div:nth-child(n+4){border-bottom:0}
+.fk{display:block;font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.fv{font-size:13.5px;font-weight:600;margin-top:3px}
+.fs{font-size:12px;color:var(--mute);margin-top:2px}
+.lnk{color:var(--accent);text-decoration:underline;text-underline-offset:2px;text-align:left}
+.tw{margin-top:10px;overflow-x:auto}
+.xt{width:100%;border-collapse:collapse;font-size:13px}
+.xt th{font-size:11.5px;font-weight:400;color:var(--mute);text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--rule);vertical-align:bottom}
+.xt td{padding:7px 10px 7px 0;border-bottom:1px solid var(--row);vertical-align:top;overflow-wrap:break-word}
+.xt th.num{text-align:right}
+.xt td.num{text-align:right;font-family:var(--mono);font-size:12px;white-space:nowrap}
+.xt .sub{display:block;font-size:11.5px;color:var(--low)}
+.xt .bm{font-size:inherit}
+.xh{font-size:13px;font-weight:700;margin-top:20px}
+.xt.gl td{white-space:nowrap;padding-right:8px}
+.xt.gl th{padding-right:8px}
+.xt.gl td:first-child{white-space:normal}
+.xt td:first-child,.xt td:first-child .lnk{overflow-wrap:anywhere}
+.xt.gl .tag{display:block;margin:2px 0 0}
 @media (max-width:900px){.ex{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}.tree{max-height:60vh}}
 @media (max-width:560px){.page{padding:20px 16px 56px}.pane{padding:16px}.cmp{grid-template-columns:1fr}.agh{display:none}.agb,.gr{grid-template-columns:1fr}.agl{padding-bottom:0}.gr{row-gap:4px}
   .it{grid-template-columns:18px minmax(0,1fr) auto}.it .pc{grid-column:2/-1;text-align:left;white-space:normal}}
@@ -201,6 +229,7 @@ const SHAPES = {
   person: [['circle', { cx: 12, cy: 8, r: 4 }], ['path', { d: 'M20 21a8 8 0 0 0-16 0' }]],
   org: [['path', { d: 'M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z' }], ['path', { d: 'M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2' }], ['path', { d: 'M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2' }], ['path', { d: 'M10 6h4M10 10h4M10 14h4M10 18h4' }]],
   chevron: [['path', { d: 'm9 18 6-6-6-6' }]],
+  view: [['path', { d: 'M8 6h13M8 12h13M8 18h13' }], ['path', { d: 'M3 6h.01M3 12h.01M3 18h.01' }]],
 };
 function icon(name, label, cls) {
   const el = document.createElementNS(NS, 'svg');
@@ -214,7 +243,7 @@ function icon(name, label, cls) {
   }
   return el;
 }
-const KIND = { site: 'Site', subsite: 'Subsite', lib: 'Document library', person: 'Person', org: 'Everyone in the organization' };
+const KIND = { site: 'Site', subsite: 'Subsite', lib: 'Document library', person: 'Person', org: 'Everyone in the organization', view: 'Overview' };
 const ORG = 'Everyone in the organization';
 
 /* data: a web's or library's grants. A row is [kind, name, role, level, tier, note, people, groups, specials, partial]. */
@@ -247,11 +276,12 @@ function acc(id) {
   }
   return (ACC[id] = { rows, people, org, every, partial, unknown: unknown.size });
 }
-const SITES = SP.sites.slice().sort(byName);
+/* by name, with a channel site right after its team's own site */
+const SITES = SP.sites.slice().sort((a, b) => a.so[0].localeCompare(b.so[0], undefined, { sensitivity: 'base' }) || a.so[1] - b.so[1] || byName(a, b));
 const SITE = new Map(SP.sites.map(s => [s.id, s]));
 /* The kinds of site in the file, by what they are connected to, and which the reader has ticked to show (decided 2026-11-23). */
 const KINDS = SP.cats.filter(([c]) => SITES.some(s => s.c === c)).map(([c, label]) => [c, label, SITES.filter(s => s.c === c).length]);
-const PLURAL = { sp: 'SharePoint-only sites', group: 'Microsoft 365 group sites not in Teams', teams: 'Teams-connected and channel sites' };
+const PLURAL = { sp: 'SharePoint-only sites', group: 'Microsoft 365 group sites with no team', teams: 'Teams and Teams channel sites' };
 const joinAnd = a => (a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 const effId = l => (l.own ? l.id : l.src);
 const libAcc = l => acc(effId(l));
@@ -275,9 +305,10 @@ function countText(a, short) {
   const named = `${nf(n)} named ${plural(n, 'person', 'people')}`;
   const head = a.org >= 0 ? `${ORG} (${nf(ME)} accounts)` + (n ? ` and ${named}` : '')
     : a.every >= 0 ? 'Everyone' + (n ? ` and ${named}` : '') : (a.partial ? 'at least ' : '') + NP(n);
-  let dis = 0, gone = 0;
-  a.people.forEach((_, p) => { if (P[p].d) dis++; if (P[p].x) gone++; });
-  const tail = [dis ? `${dis} disabled` : '', gone ? `${gone} not in Entra` : '', a.unknown ? `${N(a.unknown, 'group')} unknown` : '',
+  let dis = 0;
+  const cant = {};
+  a.people.forEach((_, p) => { if (P[p].d) dis++; if (P[p].x) cant[P[p].x] = (cant[P[p].x] || 0) + 1; });
+  const tail = [dis ? `${dis} disabled` : '', ...['deleted', 'unverified', 'not in Entra'].map(w => (cant[w] ? `${cant[w]} ${w}` : '')), a.unknown ? `${N(a.unknown, 'group')} unknown` : '',
     a.partial && (a.org >= 0 || a.every >= 0) ? 'a list is partial' : ''].filter(Boolean);
   return [head].concat(tail).join(', ');
 }
@@ -321,7 +352,7 @@ let sel = null;
 /* shared pieces */
 function flags(p) {
   return [p.g ? h('span', { class: 'tag' }, 'guest') : null, p.d ? h('span', { class: 'tag' }, 'disabled') : null,
-    p.x ? h('span', { class: 'tag' }, 'not in Entra') : null];
+    p.x ? h('span', { class: 'tag' }, p.x) : null, p.o ? h('span', { class: 'tag' }, 'another organization') : null];
 }
 function inlineNames(pids) {
   const s = pids.slice().sort(byPid);
@@ -384,24 +415,23 @@ function banners(a, what, pub) {
   });
 }
 
-/* What a grant goes through. The site's own Owners, Members and Visitors groups are named after the site ("Contoso
-   Owners"), and the page already names the site, so they show as "Owners". Any other name shows in full. */
+/* What a grant goes through. A SharePoint group shows by its own name, as SharePoint has it ("Contoso Owners"). A group that
+   is one of the site's Owners, Members or Visitors groups under another name says which. */
 const ROLE = { o: 'Owners', m: 'Members', v: 'Visitors' };
 function throughCell(name, role, level, tier, note, s, what) {
   const word = ROLE[role];
   const short = word && s && name === `${s.n} ${word}`;
-  const type = role === undefined ? '' : short ? (what === 'site' ? 'SharePoint group' : "The site's SharePoint group")
-    : 'SharePoint group' + (word ? `, the site's ${word} group` : '');
+  const type = role === undefined ? '' : 'SharePoint group' + (word && !short ? `, the site's ${word} group` : '');
   /* The level is said once, on the left. A grant names its own level only when it says more: Contribute is not Edit. */
   const lv = level && (level !== PLAIN[tier] || note) ? 'Level: ' + level + (note ? `, ${note}` : '') : '';
-  return h('div', { class: 'gn' }, short ? word : name, type ? h('span', { class: 'gt' }, type) : null, lv ? h('span', { class: 'glv' }, lv) : null);
+  return h('div', { class: 'gn' }, name, type ? h('span', { class: 'gt' }, type) : null, lv ? h('span', { class: 'glv' }, lv) : null);
 }
 /* One row per grant: what it goes through, then the people it brings, with long lists on demand. */
 function grantRow(r, s, what) {
   const n = r.all.size;
   const holds = [];
   r.sp.forEach(x => holds.push(x[0] === 'org' ? 'Everyone except external users' : x[0] === 'everyone' ? x[1] : `${x[1]} (${x[0] === 'app' ? 'app' : 'SharePoint claim'})`));
-  r.gids.forEach(g => holds.push(groupLabel(G[g]) + (G[g].x === 2 ? ' (members unknown)' : G[g].x === 1 ? ' (no members)' : ` (${nf(G[g].m.length)})`)));
+  r.gids.forEach(g => holds.push(groupLabel(G[g]) + (G[g].x === 2 ? ' (members unknown)' : G[g].x === 3 ? ' (deleted)' : G[g].x === 1 ? ' (no members)' : ` (${nf(G[g].m.length)})`)));
   if (holds.length && r.pids.length) holds.push(`${NP(r.pids.length)} added by name`);
   const lead = r.org ? `${ORG} (${nf(ME)} accounts)` + (n ? ', and' : '') : r.every ? 'Everyone' + (n ? ', and' : '') : null;
   const who = !n ? (lead ? null : h('span', { class: 'none' }, 'No one'))
@@ -416,12 +446,11 @@ function grantRow(r, s, what) {
 /* A SharePoint group granted a level here with no one in it: [name, role, level, tier, note, members, system accounts]. Not access today, so it
    stays out of every count; it is listed because anyone added to the group gets the level. */
 function emptyRow(e, s, what) {
-  const gets = { 3: 'gets full control', 2: 'can edit', 1: 'can view' }[e[3]] || 'gets this level';
-  const why = (e[6] ? `Its only member is SharePoint's own ${e[6]}. `
-    : e[5] ? `Its ${nf(e[5])} ${e[5] === 1 ? 'member is' : 'members are'} not people or groups this page lists. ` : '') + `Anyone added to it ${gets} here.`;
+  const why = e[6] ? `Its only member is SharePoint's own ${e[6]}.`
+    : e[5] ? `Its ${nf(e[5])} ${e[5] === 1 ? 'member is' : 'members are'} not people or groups this page lists.` : '';
   return h('div', { class: 'gr' },
     throughCell(e[0], e[1] || null, e[2], e[3], e[4], s, what),
-    h('div', { class: 'gw' }, h('div', { class: 'glead' }, e[6] ? 'No person' : 'No one'), h('div', { class: 'gh' }, why)));
+    h('div', { class: 'gw' }, h('div', { class: 'glead' }, e[6] ? 'No person' : 'No one'), why ? h('div', { class: 'gh' }, why) : null));
 }
 const LIMIT = "Folders and files inside can be shared with more people or restricted further, and sharing links aren't listed.";
 function accessSection(id, what, s) {
@@ -483,7 +512,7 @@ function compare(x, s, what) {
 function itemRow(kind, name, inText, own, count, onclick, sub) {
   return h(onclick ? 'button' : 'div', { class: 'it' + (sub ? ' sub' : ''), onclick },
     icon(kind), h('span', {}, name, inText ? h('span', { class: 'in' }, '  ' + inText) : null),
-    own ? h('span', { class: 'st b' }, icon('broken'), 'Unique permissions') : h('span', { class: 'st' }, 'Inherits'),
+    own ? h('span', { class: 'st b' }, icon('broken'), 'Broken inheritance') : h('span', { class: 'st' }, 'Inherits'),
     h('span', { class: 'pc' }, count || ''));
 }
 
@@ -503,21 +532,25 @@ function totals(sites) {
   return t;
 }
 function renderHead() {
-  const t = totals(vis());
+  const t = totals(vis()), o = overview();
   const kpi = (v, label, mark) => h('div', { class: 'kpi' }, h('div', { class: 'v' }, mark ? icon(mark, null, mark === 'broken' ? 'b' : '') : null, nf(v)), h('div', { class: 'k' }, label));
   const ticked = KINDS.filter(([c]) => show.has(c)).map(([c]) => PLURAL[c]);
   const scope = !ticked.length ? 'No kind of site is ticked to show; tick one in the list'
     : ticked.length === KINDS.length && !SP.excluded.length ? 'Every SharePoint site' : 'The ' + joinAnd(ticked);
   const left = [SP.archived.length ? `${N(SP.archived.length, 'archived site')}, whose permissions can't be read` : '',
     SP.unread && SP.unread.length ? `${N(SP.unread.length, 'site')} whose permissions were not read` : '',
-    SP.excluded.length ? `${nf(SP.excluded.length)} Teams-connected and channel sites` : '',
+    SP.excluded.length ? `${nf(SP.excluded.length)} Teams and Teams channel sites` : '',
     ...KINDS.filter(([c]) => !show.has(c)).map(([c, , n]) => `${nf(n)} ${PLURAL[c]} (tick them in the list to show them)`)].filter(Boolean);
   head.textContent = '';
   head.append(h('h1', {}, 'SharePoint permissions: ' + SP.tenant),
     h('p', { class: 'lede' }, `${scope}, with ${scope.startsWith('Every') ? 'its' : 'their'} subsites and document libraries, and who each one is granted to: the group, its level and how many people it brings. Names open on demand. Pick anything in the tree, or search for a person to see everything they can open.`),
     h('div', { class: 'kpis' }, kpi(t.sites, 'Sites'), kpi(t.libs, 'Document libraries'), kpi(t.libs - t.own, 'Libraries that inherit'),
-      kpi(t.own, 'Libraries with unique permissions', 'broken'), kpi(t.webOwn, 'Subsites with unique permissions', 'broken'),
-      kpi(t.oSites, 'Sites open to everyone in the organization', 'org'), kpi(t.oLibs, 'Libraries open to everyone in the organization', 'org')),
+      kpi(t.own, 'Libraries with broken inheritance', 'broken'), kpi(t.webOwn, 'Subsites with broken inheritance', 'broken'),
+      kpi(t.oSites, 'Sites open to everyone in the organization', 'org'), kpi(t.oLibs, 'Libraries open to everyone in the organization', 'org'),
+      kpi(o.pub.length, 'Public group sites open to everyone', 'org'), kpi(o.few.length, 'Sites with one owner or none'),
+      kpi(o.guests.length, 'Guests with access'), kpi(o.directPeople, 'People granted access directly'),
+      GC ? h('div', { class: 'kpi' }, h('div', { class: 'v t' }, GC.short), h('div', { class: 'k' }, 'Can create Microsoft 365 groups')) : null),
+    GC ? h('p', { class: 'tline' }, h('b', {}, 'Who can create Microsoft 365 groups'), `, and with them new Teams and group sites: ${GC.who}${GC.tail ? ' ' + GC.tail : ''}${GC.read ? ` Read ${GC.read}.` : ''}`) : null,
     h('div', { class: 'meta' }, `Read ${SP.read} UTC.${SP.run || ''} Permissions on sites, subsites and libraries only: ${LIMIT.charAt(0).toLowerCase() + LIMIT.slice(1)} Restricted access control policies are not read. OneDrive is not included.` + (left.length ? ' Not shown: ' + joinAnd(left) + '.' : '')));
 }
 
@@ -544,7 +577,7 @@ main.append(h('div', { class: 'ex' },
       h('div', { class: 'tbtns' }, h('button', { class: 'tbtn', onclick: () => { vis().forEach(s => open.add(s.id)); shut.clear(); renderTree(); } }, 'Expand all'),
         h('button', { class: 'tbtn', onclick: () => { open.clear(); renderTree(); } }, 'Collapse all')),
       h('div', { class: 'key', 'aria-label': 'Key' }, keyItem('site', 'Site'), keyItem('subsite', 'Subsite'), keyItem('lib', 'Document library'),
-        keyItem('broken', 'Unique permissions (inheritance broken)', 'b'), keyItem('org', 'Open to everyone in the organization', 'o'))),
+        h('span', { class: 'b', tip: ['Broken inheritance', 'A library or subsite that no longer inherits its permissions from the site above it, so its access is managed on its own. SharePoint calls this unique permissions.'] }, icon('broken'), 'Broken inheritance'), keyItem('org', 'Open to everyone in the organization', 'o'))),
     tree, foot),
   pane));
 
@@ -577,6 +610,14 @@ function renderTree(focusId) {
   }
   let shown = 0;
   const top = tree.childNodes.length;
+  if (!q) {  // the Overview pages, above the sites
+    const o = overview();
+    const item = (v, kind, n) => node({ id: 'V:' + v, level: 1, kind, label: VIEWS[v], selected: sel.t === (kind === 'org' ? 'org' : 'view') && (kind === 'org' || sel.v === v),
+      onSelect: () => select(kind === 'org' ? { t: 'org' } : { t: 'view', v }), marks: [n != null ? h('span', { class: 'vn' }, nf(n)) : null] });
+    tree.append(h('div', { class: 'tg' }, 'Overview'), item('public', 'view', o.pub.length), item('org', 'org', orgPlaces().filter(x => x.site >= 0).length),
+      item('owners', 'view', o.few.length), item('glance', 'view', o.sites.length), item('byname', 'view', o.byName),
+      item('guests', 'view', o.guests.length));
+  }
   const buckets = {}, counts = {};
   SP.cats.forEach(([c]) => { buckets[c] = []; counts[c] = 0; });
   for (const s of vis()) {
@@ -598,7 +639,7 @@ function renderTree(focusId) {
     into.push(node({ id: 'S:' + s.id, level: 1, kind: 'site', label: s.n, selected: sel.t === 'site' && sel.s === s.id,
       expanded: hasKids ? expanded : null, onToggle: () => toggle(open, s.id, 'S:' + s.id),
       onSelect: () => { open.add(s.id); select({ t: 'site', s: s.id }); },
-      marks: [orgMark(sOrg), nb ? brokenMark(nb, `${N(nb, 'library or subsite', 'libraries or subsites')} with unique permissions`) : null] }));
+      marks: [orgMark(sOrg), nb ? brokenMark(nb, `${N(nb, 'library or subsite', 'libraries or subsites')} with broken inheritance`) : null] }));
     if (!hasKids || !expanded) continue;
     const grp = h('div', { class: 'grp', role: 'group' });
     libs.forEach(l => grp.append(libNode(s, l, 2)));
@@ -607,16 +648,16 @@ function renderTree(focusId) {
       grp.append(node({ id: 'W:' + w.id, level: 2, kind: 'subsite', label: w.n, selected: sel.t === 'web' && sel.w === w.id,
         expanded: kids.length ? wOpen : null, onToggle: () => toggle(shut, w.id, 'W:' + w.id),
         onSelect: () => select({ t: 'web', s: s.id, w: w.id }),
-        marks: [orgMark(webAcc(s, w).org >= 0), w.own ? brokenMark(null, 'Unique permissions: inheritance broken') : null] }));
+        marks: [orgMark(webAcc(s, w).org >= 0), w.own ? brokenMark(null, 'Broken inheritance') : null] }));
       if (kids.length && wOpen) grp.append(h('div', { class: 'grp', role: 'group' }, kids.map(l => libNode(s, l, 3))));
     });
     into.push(grp);
   }
-  /* sites under what they are connected to: SharePoint only, Microsoft 365 group sites, Teams-connected sites */
+  /* sites under what they are connected to: SharePoint only, Microsoft 365 group, Teams and Teams channels */
   SP.cats.forEach(([c, label]) => { if (buckets[c].length) tree.append(h('div', { class: 'tg' }, `${label} (${nf(counts[c])})`), ...buckets[c]); });
   if (!shown && !top) tree.append(h('p', { class: 'empty' }, 'Nothing matches.'));
   const t = totals(vis());
-  foot.textContent = `${N(t.sites, 'site')}, ${N(t.libs, 'library', 'libraries')}. The number beside a site counts its libraries and subsites with unique permissions.`;
+  foot.textContent = `${N(t.sites, 'site')}, ${N(t.libs, 'library', 'libraries')}. The number beside a site counts its libraries and subsites with broken inheritance.`;
   const target = (focusId && tree.querySelector(`[data-id="${CSS.escape(focusId)}"]`)) || null;
   if (target) { tree.querySelectorAll('[role=treeitem]').forEach(x => (x.tabIndex = -1)); target.tabIndex = 0; target.focus({ preventScroll: true }); }
   else if (!tree.querySelector('[tabindex="0"]')) { const f = tree.querySelector('[role=treeitem]'); if (f) f.tabIndex = 0; }
@@ -624,7 +665,7 @@ function renderTree(focusId) {
 function libNode(s, l, level) {
   return node({ id: 'L:' + l.id, level, kind: 'lib', label: l.n, selected: sel.t === 'lib' && sel.l === l.id,
     onSelect: () => select({ t: 'lib', s: s.id, l: l.id }),
-    marks: [orgMark(libOrg(l)), l.own ? brokenMark(null, 'Unique permissions: inheritance broken') : null] });
+    marks: [orgMark(libOrg(l)), l.own ? brokenMark(null, 'Broken inheritance') : null] });
 }
 function toggle(set, id, nodeId) {  // sites live in `open`, subsites in `shut`: either way the click flips membership
   if (set.has(id)) set.delete(id); else set.add(id);
@@ -658,7 +699,7 @@ function firstSel() {
 }
 function select(x) {
   sel = x;
-  const id = x.t === 'site' ? 'S:' + x.s : x.t === 'web' ? 'W:' + x.w : x.t === 'lib' ? 'L:' + x.l : x.t === 'org' ? 'O' : 'P:' + x.p;
+  const id = x.t === 'site' ? 'S:' + x.s : x.t === 'web' ? 'W:' + x.w : x.t === 'lib' ? 'L:' + x.l : x.t === 'org' ? (query ? 'O' : 'V:org') : x.t === 'view' ? 'V:' + x.v : 'P:' + x.p;
   if (x.s) open.add(x.s);
   if (x.w) shut.delete(x.w);
   renderTree(id);
@@ -684,8 +725,8 @@ function inheritsBox(text, target, go, note) {
 }
 function uniqueBox(what, x, s) {
   const parent = parentOf(s, x);
-  return h('div', { class: 'status own' }, h('div', { class: 'sl' }, icon('broken'), 'Unique permissions'),
-    h('p', { class: 'sd' }, `Inheritance is broken: this ${what} no longer takes its permissions from ${parent}. It started as a copy of them. Where it kept the site's groups, people added to those groups get in here too. A group or person added to ${parent} later does not.`),
+  return h('div', { class: 'status own' }, h('div', { class: 'sl' }, icon('broken'), 'Broken inheritance'),
+    h('p', { class: 'sd' }, `This ${what} no longer inherits its permissions from ${parent}. It kept a copy of them as they were and is managed on its own from then on, so it can end up open to more people than ${parent}, or fewer. SharePoint calls this unique permissions. Where it kept the site's groups, people added to those groups get in here too. A group or person added to ${parent} later does not.`),
     compare(x, s, what));
 }
 function renderPane() {
@@ -693,6 +734,7 @@ function renderPane() {
   const home = { n: SP.tenant };
   if (sel.t === 'person') { pane.append(crumbs([home, { n: 'Person' }]), personPane(sel.p)); return; }
   if (sel.t === 'org') { pane.append(crumbs([home, { n: ORG }]), orgPane()); return; }
+  if (sel.t === 'view') { pane.append(crumbs([home, { n: 'Overview' }, { n: VIEWS[sel.v] }]), viewPane(sel.v)); return; }
   const s = SITE.get(sel.s);
   const toSite = { n: s.n, go: () => select({ t: 'site', s: s.id }) };
   if (sel.t === 'site') { pane.append(crumbs([home, { n: s.n }]), sitePane(s)); return; }
@@ -707,7 +749,7 @@ function libPane(s, l, w) {
   const same = id => 'Same access: ' + countText(acc(id)) + '.';
   let status;
   if (l.own) status = uniqueBox('library', l, s);
-  else if (l.src !== s.root) status = inheritsBox('Inherits permissions from the subsite', w ? w.n : '', toWeb, 'That subsite has unique permissions, so this library follows the subsite, not the site. ' + same(l.src));
+  else if (l.src !== s.root) status = inheritsBox('Inherits permissions from the subsite', w ? w.n : '', toWeb, 'That subsite has broken inheritance, so this library follows the subsite, not the site. ' + same(l.src));
   else status = inheritsBox('Inherits permissions from the site', s.n, toSite, (w ? `It sits in the subsite ${w.n}, which also inherits from the site. ` : '') + same(l.src));
   return h('div', {}, headBlock('lib', l.n, l.url, w ? ['In subsite ' + w.n] : null), status,
     accessSection(effId(l), 'library', s));
@@ -725,8 +767,8 @@ function sitePane(s) {
   const a = acc(s.root);
   const nb = broken(s), nl = s.libs.length, nw = s.webs.length;
   const ownLibs = s.libs.filter(l => l.own).length, ownWebs = s.webs.filter(w => w.own).length;
-  const part = (n, own, one, many) => (!n ? '' : n === 1 ? `1 ${one}, ${own ? 'with unique permissions' : 'which inherits'}.`
-    : `${nf(n)} ${many}: ${nf(n - own)} ${plural(n - own, 'inherits', 'inherit')}, ${nf(own)} ${plural(own, 'has', 'have')} unique permissions.`);
+  const part = (n, own, one, many) => (!n ? '' : n === 1 ? `1 ${one}, ${own ? 'with broken inheritance' : 'which inherits'}.`
+    : `${nf(n)} ${many}: ${nf(n - own)} ${plural(n - own, 'inherits', 'inherit')}, ${nf(own)} ${plural(own, 'has', 'have')} broken inheritance.`);
   const all = [nl ? N(nl, 'library', 'libraries') : '', nw ? N(nw, 'subsite') : ''].filter(Boolean).join(' and ');
   const summary = h('div', { class: 'status' + (nb ? ' own' : '') },
     h('div', { class: 'sl' }, icon(nb ? 'broken' : 'link'), nb ? `Inheritance broken in ${N(nb, 'place')}`
@@ -740,7 +782,7 @@ function sitePane(s) {
     webLibs(s, w).forEach(l => rows.push(itemRow('lib', l.n, null, l.own, countText(libAcc(l), true), () => select({ t: 'lib', s: s.id, l: l.id }), true)));
   });
   /* Who can open it comes first, then the libraries and subsites with the summary that describes them (decided 2026-11-23). */
-  return h('div', {}, headBlock('site', s.n, s.url, [s.dt, 'Read ' + s.read].filter(Boolean), s.kn.replace(' site', '')), connBox(s),
+  return h('div', {}, headBlock('site', s.n, s.url, [s.dt, 'Read ' + s.read].filter(Boolean), s.kn), factsGrid(s), connBox(s),
     accessSection(s.root, 'site', s), summary,
     section('Libraries and subsites', N(nl + nw, 'item'), rows.length ? h('div', { class: 'items' }, rows) : h('p', { class: 'none' }, 'No document libraries other than SharePoint\'s own.')));
 }
@@ -749,7 +791,7 @@ const ext = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, 
 function connBox(s) {
   const links = [s.url ? ext(s.url, 'Open the site') : null, s.tu ? ext(s.tu, 'Open in Teams') : null,
     SP.msp && s.iu ? ext(s.iu, 'Open in ' + SP.vendor) : null,
-    SP.msp && s.gu ? ext(s.gu, (s.c === 'teams' ? 'Open the team in ' : 'Open the group in ') + SP.vendor) : null].filter(Boolean);
+    SP.msp && s.gu ? ext(s.gu, (s.c === 'teams' ? "Open the team's group in " : 'Open the group in ') + SP.vendor) : null].filter(Boolean);
   return h('div', { class: 'conn' }, h('p', {}, h('b', {}, 'Connected to: '), s.cn), h('p', {}, h('b', {}, 'Access: '), s.ax),
     links.length ? h('div', { class: 'lk' }, links) : null);
 }
@@ -794,17 +836,19 @@ function personPane(pid) {
     via.concat(own).forEach(l => named.add(l.id));
     if (site || own.length || webs.length) reach.push({ s, site, viaSite: via.length, own, webs });
   }
-  const member = !p.g, cant = p.d || p.x;
+  const member = !p.g && !p.o, cant = p.d || p.x;  // an account of another organization is no member of this one
   const extra = member ? orgPlaces().map(x => ({ ...x, viaSite: 0,
     own: x.own.concat(x.site >= 0 ? x.s.libs.filter(l => !l.own && l.src === x.s.root) : []).filter(l => !named.has(l.id)), webs: [] })).filter(x => x.own.length) : [];
   const more = extra.reduce((n, x) => n + x.own.length, 0);
   const total = named.size + more;
   const sites = new Set(reach.map(x => x.s.id).concat(extra.map(x => x.s.id))).size;
-  return h('div', {}, headBlock('person', p.n, null, [p.u, p.g ? 'Guest' : null, p.d ? 'Disabled' : null, p.x ? 'Not in Entra' : null].filter(Boolean)),
+  return h('div', {}, headBlock('person', p.n, null, [p.u, p.g ? 'Guest' : null, p.d ? 'Disabled' : null, p.x ? p.x[0].toUpperCase() + p.x.slice(1) : null, p.o ? 'Another organization' : null].filter(Boolean)),
     SP.msp && p.iu ? h('div', { class: 'lk' }, ext(p.iu, 'Open in ' + SP.vendor)) : null,
+    GI.has(pid) ? h('div', { class: 'conn' }, h('p', {}, h('b', {}, 'Guest: '), GI.get(pid).mail), h('p', {}, h('b', {}, 'Account: '),
+      `${GI.get(pid).state}. Last sign-in ${GI.get(pid).last}, from Microsoft Entra, read ${X.read}.`)) : null,
     h('div', { class: 'status' }, h('div', { class: 'sl' }, icon('person'), `Can open ${N(total, 'document library', 'document libraries')} on ${N(sites, 'site')}`),
-      h('p', { class: 'sd' }, `${nf(named.size)} by name or through a group` + (member ? `, and ${nf(more)} more because they are open to everyone in the organization.` : '. Guests are not part of Everyone except external users, so nothing is added for that.')
-        + (cant ? (p.d ? ' This account is disabled, so it can\'t sign in.' : ' This account is not in Entra, so it can\'t sign in; SharePoint still lists it.') : ''))),
+      h('p', { class: 'sd' }, `${nf(named.size)} by name or through a group` + (member ? `, and ${nf(more)} more because they are open to everyone in the organization.` : '. People from outside the organization are not part of Everyone except external users, so nothing is added for that.')
+        + (cant ? (p.d ? ' This account is disabled, so it can\'t sign in.' : p.x === 'deleted' ? ' This account was deleted from Entra, so it can\'t sign in. SharePoint still lists it.' : ' This account can\'t be matched to one in Entra. It may have been deleted or renamed.') : ''))),
     reach.map(({ s, site, viaSite, own, webs }) => h('div', { class: 'prs' },
       h('div', { class: 'prh' }, h('button', { class: 'go', onclick: () => select({ t: 'site', s: s.id }) }, s.n),
         h('span', { class: 'acc' }, site ? `${levelText(site)} on the site${viaSite ? `, and the ${N(viaSite, 'library that inherits', 'libraries that inherit')} from it` : ''}` : 'Not on the site itself')),
@@ -817,7 +861,143 @@ function personPane(pid) {
         h('div', { class: 'items' }, x.own.map(l => itemRow('lib', l.n, TIER[libAcc(l).org][0], l.own, null, () => select({ t: 'lib', s: x.s.id, l: l.id }))))))))))) : null);
 }
 
-sel = firstSel();
+
+/* A summary on each site's page, the Overview pages
+   (public group sites open to everyone, sites with one owner or none, sites at a glance, people granted access by name,
+   guests) and who can create Microsoft 365 groups. Every count and list follows the kinds of site ticked in the list. */
+const X = SP.x || {}, GC = X.groupCreation, DAYS = X.inactiveDays || 90;
+const GUESTS = X.guests || [], DIRECT = X.direct || [], ADMINS = X.admins || [];
+const GI = new Map(GUESTS.map(g => [g.p, g]));
+const SG = new Map(), SD = new Map();
+GUESTS.forEach(g => g.rows.forEach(r => { if (!SG.has(r[0])) SG.set(r[0], new Set()); SG.get(r[0]).add(g.p); }));
+DIRECT.forEach(r => { if (!SD.has(r[1])) SD.set(r[1], new Set()); SD.get(r[1]).add(r[0]); });
+const siteGuests = s => [...(SG.get(s.id) || [])];
+const siteDirect = s => [...(SD.get(s.id) || [])];
+const VIEWS = { public: 'Public group sites open to everyone', org: ORG, owners: 'Sites with one owner or none', glance: 'Sites at a glance',
+  byname: 'People granted access by name', guests: 'Guests' };
+function overview() {
+  const sites = vis(), ids = new Set(sites.map(s => s.id));
+  const guests = GUESTS.map(g => ({ ...g, rows: g.rows.filter(r => ids.has(r[0])) })).filter(g => g.rows.length);
+  const direct = DIRECT.filter(r => ids.has(r[1]));
+  const admins = ADMINS.map(([p, ss]) => [p, ss.filter(id => ids.has(id))]).filter(([, ss]) => ss.length);
+  return { sites, pub: sites.filter(s => s.pubOrg), few: sites.filter(s => s.ow.length <= 1), guests, direct, admins,
+    directPeople: new Set(direct.map(r => r[0])).size, byName: new Set(direct.map(r => r[0]).concat(admins.map(a => a[0]))).size };
+}
+const actText = a => (!a || !a[2] ? 'Not in the usage report' : a[0] || 'None recorded');
+const orgText = s => (acc(s.root).org >= 0 ? TIER[acc(s.root).org][0] : 'No');
+const flag = t => h('span', { class: 'tag' }, t);
+const personBtn = pid => h('button', { class: 'lnk', onclick: () => select({ t: 'person', p: pid }) }, P[pid].n);
+const siteBtn = s => h('button', { class: 'lnk', onclick: () => select({ t: 'site', s: s.id }) }, s.n);
+function peopleLinks(pids, limit) {
+  const all = pids.slice().sort(byPid), lim = limit || 3;
+  const out = h('span', {});
+  const draw = full => {
+    out.textContent = '';
+    (full ? all : all.slice(0, lim)).forEach((p, i) => out.append(i ? ', ' : '', personBtn(p)));
+    if (!full && all.length > lim) out.append(' ', h('button', { class: 'show', onclick: () => draw(true) }, `and ${nf(all.length - lim)} more`));
+  };
+  draw(false);
+  return out;
+}
+function placeCell(sid, place, kind, id) {
+  const to = kind === 'l' ? { t: 'lib', s: sid, l: id } : kind === 'w' ? { t: 'web', s: sid, w: id } : null;
+  return [siteBtn(SITE.get(sid)), h('span', { class: 'sub' }, to ? h('button', { class: 'lnk', onclick: () => select(to) }, place) : place)];
+}
+function siteList(ids) {
+  const btns = () => ids.map((id, i) => [i ? ', ' : '', siteBtn(SITE.get(id))]);
+  if (ids.length <= 6) return h('span', {}, btns());
+  const out = h('span', {});
+  out.append(h('button', { class: 'show', onclick: () => { out.textContent = ''; out.append(...btns().flat()); } }, `Show the ${nf(ids.length)} sites`));
+  return out;
+}
+function table(cols, rows, cls) {
+  return h('div', { class: 'tw' }, h('table', { class: 'xt' + (cls ? ' ' + cls : '') },
+    h('thead', {}, h('tr', {}, cols.map(([label, cls, w]) => h('th', { class: cls || null, style: w ? 'width:' + w : null }, label)))),
+    h('tbody', {}, rows.map(r => h('tr', {}, r.map((v, i) => h('td', { class: cols[i][1] || null }, v)))))));
+}
+function scopeNote() {
+  const hidden = KINDS.filter(([c]) => !show.has(c));
+  return hidden.length ? h('p', { class: 'fine' }, `Counts and lists cover the kinds of site ticked in the list. Not included here: ${joinAnd(hidden.map(([c, , n]) => `${nf(n)} ${PLURAL[c]}`))}.`) : null;
+}
+/* The summary under the site's name. */
+function factsGrid(s) {
+  const gs = siteGuests(s), ds = siteDirect(s), n = s.ow.length;
+  const cell = (k, v, sub) => h('div', {}, h('span', { class: 'fk' }, k), h('div', { class: 'fv' }, v), sub ? h('div', { class: 'fs' }, sub) : null);
+  return h('div', { class: 'facts' },
+    cell(s.teams === 2 ? 'Teams channel' : 'Microsoft 365 group', [s.gt, s.pubOrg ? flag('and everyone in the organization') : null]),
+    cell(ORG, orgText(s)),
+    cell('Last activity', [actText(s.act), s.act && s.act[1] ? flag(`none in ${DAYS} days`) : null]),
+    cell('Owners', [nf(n), !n ? flag('no owner') : n === 1 ? flag('one owner') : null], n ? peopleLinks(s.ow) : null),
+    cell('Guests', nf(gs.length), gs.length ? peopleLinks(gs) : null),
+    cell('Granted directly', NP(ds.length), ds.length ? peopleLinks(ds) : null));
+}
+function viewPane(v) {
+  const o = overview();
+  const top = (n, text, mark) => h('div', { class: 'status' }, h('div', { class: 'sl' }, icon(mark || 'view'), text), n ? h('p', { class: 'sd' }, n) : null);
+  const none = text => h('p', { class: 'none', style: 'margin-top:10px' }, text || 'None.');
+  const head = headBlock('view', VIEWS[v]);
+  if (v === 'public') {
+    const rows = o.pub.slice().sort((a, b) => acc(b.root).org - acc(a.root).org || byName(a, b));
+    const other = vis().filter(s => siteOrg(s) && !s.pubOrg).length;
+    return h('div', {}, head,
+      top("A public Microsoft 365 group's site gives Everyone except external users a place in its Members group, so every member account in the organization can open everything on the site that inherits its permissions, and find it in search and Copilot. On these sites that grant is still there.",
+        `${N(rows.length, 'public group site')} open to everyone in the organization`, 'org'),
+      rows.length ? table([['Site', null, '30%'], ['Everyone can'], ['Libraries open to everyone', 'num'], ['Last activity'], ['Owners']],
+        rows.map(s => [[siteBtn(s), h('span', { class: 'sub' }, s.what)], TIER[acc(s.root).org][0], nf(s.libs.filter(libOrg).length),
+          actText(s.act), s.ow.length ? peopleLinks(s.ow) : h('b', {}, 'None')])) : none(),
+      other ? h('p', { class: 'sd', style: 'margin-top:12px' }, `${N(other, 'more site is', 'more sites are')} open to everyone in the organization in other ways, such as a grant someone added to a Visitors group. `,
+        h('button', { class: 'lnk', onclick: () => select({ t: 'org' }) }, ORG), ' lists every place open to it.') : null, scopeNote());
+  }
+  if (v === 'owners') {
+    const rows = o.few.slice().sort((a, b) => a.ow.length - b.ow.length || byName(a, b));
+    return h('div', {}, head,
+      top('Owners here are the people who can manage a site and decide who gets in: its site admins, its Owners group, and anyone granted Full Control, counting only accounts that can sign in. On a group or team site they include the group\'s owners; on a channel site, the channel\'s owners.',
+        `${N(rows.length, 'site')} of ${nf(o.sites.length)} with one owner or none`),
+      rows.length ? table([['Site', null, '40%'], ['What it is'], ['Owner']], rows.map(s => [siteBtn(s), s.what, s.ow.length ? peopleLinks(s.ow) : h('b', {}, 'None')])) : none(),
+      scopeNote());
+  }
+  if (v === 'glance') {
+    const groups = SP.cats.map(([c, label]) => [label, o.sites.filter(s => s.c === c)]).filter(([, ss]) => ss.length);
+    return h('div', {}, head,
+      h('p', { class: 'sd', style: 'margin-top:14px' }, 'Every site shown in the list, one row each, grouped by what it is connected to. The name opens its page. Everyone: what everyone in the organization can do there. Direct: people granted access directly. Broken inheritance: libraries and subsites that no longer inherit their permissions from the site above them.'),
+      groups.map(([label, ss]) => [h('h4', { class: 'xh' }, `${label} (${nf(ss.length)})`),
+        table([['Site'], ['Group'], ['Everyone'], ['Last activity'], ['Owners', 'num'], ['Guests', 'num'], ['Direct', 'num'], ['Broken inheritance', 'num']],
+          ss.map(s => {
+            const nb = broken(s), g = siteGuests(s).length, d = siteDirect(s).length, n = s.ow.length;
+            return [s.tm ? [siteBtn(s), h('span', { class: 'sub' }, 'Channel of ' + s.tm)] : siteBtn(s), [s.gt, s.pubOrg ? flag('+ everyone') : null], siteOrg(s) ? orgText(s) : '',
+              [actText(s.act), s.act && s.act[1] && s.act[0] ? flag(`${DAYS}+ days`) : null], n <= 1 ? h('b', {}, nf(n)) : nf(n),
+              g ? nf(g) : '', d ? nf(d) : '', nb ? brokenMark(nb, `${N(nb, 'library or subsite', 'libraries or subsites')} with broken inheritance`) : ''];
+          }), 'gl')]),
+      scopeNote());
+  }
+  if (v === 'byname') {
+    return h('div', {}, head,
+      top('Access given to a person rather than to a group. It stays when the person changes role, and it is easy to miss, because a site\'s membership lists don\'t show it.',
+        `${NP(o.byName)} granted access by name`, 'person'),
+      section('Granted directly', `${N(o.direct.length, 'grant')}, ${NP(o.directPeople)}`,
+        h('p', { class: 'sd' }, 'A person added to a site, subsite or library with a permission level of their own, outside its groups. Full Control first.'),
+        o.direct.length ? table([['Person', null, '30%'], ['Level', null, '22%'], ['Where']],
+          o.direct.map(r => [personBtn(r[0]), [r[5], h('span', { class: 'sub' }, TIER[r[6]][0])], placeCell(r[1], r[2], r[3], r[4])])) : none()),
+      section('Site admins added by name', NP(o.admins.length),
+        h('p', { class: 'sd' }, 'Site admins have Full Control on everything in the site, including libraries with broken inheritance. On a group or team site the group\'s owners are site admins as a group; these are people added one by one.'),
+        o.admins.length ? table([['Person', null, '30%'], ['Sites', 'num', '10%'], ['Which']], o.admins.map(([p, ids]) => [personBtn(p), nf(ids.length), siteList(ids)])) : none()),
+      scopeNote());
+  }
+  if (v === 'guests') {
+    const rows = [];
+    o.guests.forEach(g => g.rows.forEach((r, i) => rows.push([i ? '' : [personBtn(g.p), h('span', { class: 'sub' }, g.mail)],
+      i ? '' : [g.state, h('span', { class: 'sub' }, 'Last sign-in ' + g.last)], placeCell(r[0], r[1], r[2], r[3]),
+      [r[4], h('span', { class: 'sub' }, TIER[r[5]][0])], r[6].map((x, j) => [j ? h('br') : null, x])])));
+    return h('div', {}, head,
+      top(`People from outside the organization who can open a site or library here, where, at what level and how. Account and last sign-in from Microsoft Entra, read ${X.read}. Microsoft has kept the last successful sign-in only since December 2023, so "None recorded" can mean no sign-in since then. An outside member of a shared channel has no guest account in this tenant and is marked Another organization.`,
+        `${N(o.guests.length, 'guest')} with access`, 'person'),
+      rows.length ? table([['Guest', null, '22%'], ['Account', null, '15%'], ['Where', null, '22%'], ['Level', null, '12%'], ['How']], rows) : none('No guest can open a site or library shown.'),
+      scopeNote());
+  }
+  return null;
+}
+
+sel = overview().pub.length ? { t: 'view', v: 'public' } : firstSel();
 renderHead();
 renderTree();
 renderPane();

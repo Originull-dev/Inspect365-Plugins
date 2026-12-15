@@ -20,7 +20,7 @@ NOISE = [re.compile(p) for p in (
     r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',      # ids
     r'\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?',                                     # ISO dates
     rf'\b(?:{MONTHS}) \d{{1,2}}, \d{{4}}', rf'\b(?:{MONTHS}) \d{{4}}',         # written dates
-    r'\bv\d+(?:\.\d+)+', r'\bIG\d\b', r'Implementation Group \d',             # versions and framework names
+    r'\bv\d+(?:\.\d+)+', r'\bIG\d\b', r'Implementation Group \d', r'\b(?:Tier|Level) \d\b',  # versions, framework and level names
 )]
 NUM = re.compile(r'(?<![\w.])\d[\d,]*(?:\.\d+)?(?![\w.])')
 VENDOR = re.compile(r'inspect\s*365', re.I)

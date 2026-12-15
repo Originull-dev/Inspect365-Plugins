@@ -2,6 +2,22 @@
 
 All three plugins share a version number, and every release carries all three.
 
+## 1.1.0 (2026-12-15, preview)
+
+- The SharePoint permissions report names the team behind each private and shared channel's site, says which kind of channel it is, and lists the site right after its team's own site.
+- Accounts and groups that SharePoint still lists are marked the way the Inspect 365 app marks them: deleted, disabled or unverified. A group that was deleted no longer reads "members unknown".
+- People from other organizations who are members of a shared channel are listed with the guests and marked "Another organization". Earlier versions said they couldn't sign in.
+- In the copy for your own team, the links to a site, person or group open its SharePoint access in the Inspect 365 app.
+- The mailboxes, Teams and SharePoint report shows what each site is connected to: a team, a Teams channel, a Microsoft 365 group, a group that no longer exists, or SharePoint only. Archived sites are counted on their own.
+- The Copilot Cowork package no longer carries a copy of the connector's tool list. Copilot reads the tools from Inspect 365, so new ones arrive without a plugin update.
+- The SharePoint permissions report shows more about each site. A summary under each site's name says whether its Microsoft 365 group is public or private, whether everyone in the organization can open it and at what level, when it was last active, who its owners are, which guests can open it, and who was granted access directly by name. Sites at a glance puts the same for every site in one table.
+- Public group sites open to everyone in the organization are listed first, since every member of the organization can open them.
+- New sections list the people granted access by name, and the guests who can open each site or library, with their account state and last sign-in.
+- The report says who can create Microsoft 365 groups, and with them new Teams and group sites.
+- Libraries and subsites that no longer inherit their permissions are called broken inheritance throughout, and the report explains what that means.
+- The explorer opens with every kind of site shown, and SharePoint groups show under their own names.
+- The version moves past 1.0, as Microsoft's Store checks require. No new permissions are needed.
+
 ## 0.8.6 (2026-11-25, preview)
 
 - Each report is now a skill of its own: tenant overview, users and groups, devices, Entra apps, app access, installed software, and mailboxes with Teams and SharePoint. Ask for a report by name and the matching skill builds it. The reports themselves are unchanged.

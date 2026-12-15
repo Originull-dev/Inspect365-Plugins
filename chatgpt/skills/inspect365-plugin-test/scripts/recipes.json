@@ -264,7 +264,7 @@
   ]
  },
  "selftest": {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "about": "The self-test's live calls. build.py merges them into the package's recipes.json under selftest; selftest.py plans and checks them. The first is the tenant overview's first call, the one Cowork failed on with plugin 0.5.1.",
   "queries": [
    {

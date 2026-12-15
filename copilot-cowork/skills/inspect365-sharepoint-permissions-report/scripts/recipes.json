@@ -1,11 +1,11 @@
 {
  "sharepoint_permissions": {
   "recipe": "sharepoint-permissions",
-  "version": "0.2.1",
+  "version": "0.4.0",
   "params": [
    "tenantId"
   ],
-  "note": "Every row of the two pages comes from these calls, run exactly as written with the tenant filled in. Long lists come in pages: follow nextPageToken to the last page. The grants and the role assignments are large (a page of 100 grants is about 75,000 characters). latestRun reads only the newest collection run (firstPageOnly): its nextPageToken is not followed.",
+  "note": "Every row of the two pages comes from these calls, run exactly as written with the tenant filled in. Long lists come in pages: follow nextPageToken to the last page. The grants and the role assignments are large (a page of 100 grants is about 75,000 characters). latestRun reads only the newest collection run (firstPageOnly): its nextPageToken is not followed. groupCreation reads the Group.Unified directory setting, which holds who can create Microsoft 365 groups; a tenant with none keeps Microsoft's default, which groupSettingsRead tells apart from settings that weren't read. allGroups names the group the setting allows.",
   "queries": [
    {
     "id": "latestRun",
@@ -40,7 +40,11 @@
      "siteCollection.archivalDetails.archiveStatus",
      "documentLibraryCount",
      "createdDateTime",
-     "owners"
+     "owners",
+     "isInactive",
+     "lastActivityDate",
+     "entityActivity.lastActivityDate",
+     "usageReport.reportRefreshDate"
     ],
     "filters": [
      {
@@ -77,6 +81,8 @@
      "inheritsFromUrl",
      "rootSecurableId",
      "m365GroupId",
+     "relatedM365GroupId",
+     "channelType",
      "readOnly",
      "siteStatus.status",
      "siteStatus.error",
@@ -150,6 +156,8 @@
      "claimType",
      "sharePointTitle",
      "highestAccessLevel",
+     "accessState",
+     "accessReason",
      "roleDefinitionDocumentId",
      "assignments"
     ],
@@ -185,7 +193,10 @@
      "displayName",
      "userPrincipalName",
      "accountEnabled",
-     "userType"
+     "userType",
+     "mail",
+     "externalUserState",
+     "lastSuccessfulSignInDateTime"
     ]
    },
    {
@@ -224,6 +235,65 @@
       "field": "sharepointSite.id",
       "operator": "isNotNull"
      }
+    ]
+   },
+   {
+    "id": "groupCreation",
+    "tool": "query",
+    "entity": "configuration-items",
+    "maxResults": 5,
+    "fields": [
+     "id",
+     "displayName",
+     "state",
+     "endpoint.key",
+     "payload"
+    ],
+    "filters": [
+     {
+      "field": "endpoint.key",
+      "operator": "eq",
+      "value": "entra.groupSettings"
+     },
+     {
+      "field": "displayName",
+      "operator": "eq",
+      "value": "Group.Unified"
+     },
+     {
+      "field": "state",
+      "operator": "eq",
+      "value": "present"
+     }
+    ]
+   },
+   {
+    "id": "groupSettingsRead",
+    "tool": "query",
+    "entity": "configuration-endpoints",
+    "maxResults": 5,
+    "fields": [
+     "endpointKey",
+     "status",
+     "capturedAt"
+    ],
+    "filters": [
+     {
+      "field": "endpointKey",
+      "operator": "eq",
+      "value": "entra.groupSettings"
+     }
+    ]
+   },
+   {
+    "id": "allGroups",
+    "tool": "query",
+    "entity": "groups",
+    "maxResults": 100,
+    "fields": [
+     "id",
+     "displayName",
+     "summary.membersCount"
     ]
    }
   ]

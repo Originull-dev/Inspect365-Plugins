@@ -1,10 +1,10 @@
 ---
 name: inspect365-sharepoint-permissions-report
-description: Build the Inspect 365 SharePoint permissions report for one tenant. It lists who can open each SharePoint site and each document library, Teams-connected and channel sites included, with every group expanded to its people. It shows which libraries and subsites have unique permissions (broken inheritance), what is open to everyone in the organization, site owners, members and visitors, site admins, guests, and groups that hold a level with no one in them. It comes in two styles from the same data, a flat report or an explorer, and the user picks one. Use when the user asks for a SharePoint permissions report, who has access to SharePoint sites, document libraries or Teams files, a library permissions or access review, which libraries have broken inheritance or unique permissions, or what Everyone except external users can open. For counts of sites, storage and activity, use the inspect365-mailboxes-teams-sharepoint-report skill instead.
+description: Build the Inspect 365 SharePoint permissions report for one tenant. It lists who can open each SharePoint site and each document library, Teams and channel sites included, with every group expanded to its people. It shows libraries and subsites with broken inheritance (SharePoint's unique permissions), public group sites and other access by everyone in the organization, owners and site admins, people granted access directly, guests and their last sign-in, site activity, who can create Microsoft 365 groups, and groups that hold a level with no one in them. It comes as a flat report or an explorer. Use when the user asks for a SharePoint permissions report, who has access to SharePoint sites, document libraries or Teams files, a library permissions or access review, which libraries have broken inheritance or unique permissions, guest access, or what Everyone except external users can open. For counts of sites, storage and activity, use the inspect365-mailboxes-teams-sharepoint-report skill instead.
 license: Proprietary
 metadata:
   author: Inspect 365
-  version: "0.8.6"
+  version: "1.1.0"
 ---
 
 # SharePoint permissions report
@@ -13,8 +13,8 @@ This skill builds the SharePoint permissions report for one tenant: who can open
 
 | Style | File | What it is |
 |---|---|---|
-| Report | `report.html` | A flat report: every SharePoint site on one page, grouped by what it is connected to (SharePoint only, a Microsoft 365 group that is not in Teams, Teams). For each site and for each document library with its own permissions it has one row per grant, with the group, its permission level, how many people it brings and who they are. Each group's people are listed once, at the end. Made to read from top to bottom, print or save as a PDF. |
-| Explorer | `explorer.html` | The same access as one page to move through: a tree of sites, subsites and libraries, filters for unique permissions and for access by everyone in the organization, a search, and a page for each person. Made to look things up. |
+| Report | `report.html` | A flat report: every SharePoint site on one page, grouped by what it is connected to (SharePoint only, a Microsoft 365 group with no team, Teams). The site of a private or shared channel comes after its team's own site and names the team. Each site opens with a summary (group privacy, access by everyone in the organization, last activity, owners, guests, direct grants); then, for the site and for each document library with broken inheritance, one row per grant, with the group, its permission level, how many people it brings and who they are. Each group's people are listed once, at the end. Made to read from top to bottom, print or save as a PDF. |
+| Explorer | `explorer.html` | The same access as one page to move through: a tree of sites, subsites and libraries, filters for broken inheritance and for access by everyone in the organization, a search, a page for each person, and overview pages for public group sites, owners, guests and people granted access directly. Made to look things up. |
 
 The report states what the data holds. The scripts in this skill compute every row from the Inspect 365 tool results you save, and write the page. You run the calls and the scripts. You don't write report text, summarize, rank or add advice. All scripts are in this skill's `scripts` folder and use only the Python standard library. The commands below give each script's path from this skill's folder, the folder that holds this file. If your working folder is somewhere else, put the skill folder's full path in front of `scripts/`.
 

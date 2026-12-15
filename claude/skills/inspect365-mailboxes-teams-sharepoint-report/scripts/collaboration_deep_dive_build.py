@@ -1,4 +1,4 @@
-"""Mailboxes, Teams and SharePoint report recipe, v0.2.0. Facts only, built from saved query results with no model.
+"""Mailboxes, Teams and SharePoint report recipe, v0.3.0. Facts only, built from saved query results with no model.
 
     python3 skills/inspect365-report-recipes/recipes/collaboration_deep_dive/build.py <run-dir>
     python3 skills/inspect365-report-recipes/render_report.py <run-dir> [--brand <profile.json>]
@@ -19,7 +19,7 @@ from collections import Counter
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from common import IMPACT_REASON, Report, esc, iso, n, num, width  # noqa: E402
 
-R = Report(__file__, 'collaboration-deep-dive', '0.2.0', 'Mailboxes, Teams and SharePoint report')
+R = Report(__file__, 'collaboration-deep-dive', '0.3.0', 'Mailboxes, Teams and SharePoint report')
 D, fact = R.D, R.fact
 GB = 1024 ** 3
 SELF = 'NT AUTHORITY\\SELF'
@@ -410,14 +410,29 @@ sites_n = fact('sites.total', R.total('sites'), 'sites')
 od_n = fact('onedrives.total', R.total('onedrives'), 'onedrives')
 
 
-def kind(s):
-    if not s.get('entraGroup.id'):
-        return 'Not linked to a group'
-    return 'Microsoft 365 group, with a team' if s.get('entraGroup.isTeamsConnected') else 'Microsoft 365 group, no team'
+# What each site is connected to: the app's "Connected to" rule and words (API SharePointConnection.Of, App
+# connectedTo.tsx, read 2026-12-14). The first that fits wins, so an archived site still counts under its team or channel.
+TEAMS, CHANNEL, GROUP = 'Teams', 'Teams channel', 'Microsoft 365 group'
+GROUP_GONE, SP_ONLY, ARCHIVED = 'Microsoft 365 group, Not found', 'SharePoint only', 'Archived'
 
 
-KINDS = ['Microsoft 365 group, with a team', 'Microsoft 365 group, no team', 'Not linked to a group']
-kinds = fact('sites.byKind', keep(Counter(kind(s) for s in S), KINDS) | {'OneDrive': od_n}, 'sites + onedrives')
+def connected_to(s):
+    group, root = s.get('entraGroup.id'), s.get('usageReport.rootWebTemplate')
+    if group and s.get('entraGroup.isTeamsConnected'):
+        return TEAMS
+    if root == 'Team Channel':
+        return CHANNEL
+    if s.get('siteCollection.archivalDetails.archiveStatus'):
+        return ARCHIVED
+    if group:
+        return GROUP
+    return GROUP_GONE if root == 'Group' else SP_ONLY
+
+
+CONNECTED = [TEAMS, CHANNEL, GROUP, GROUP_GONE, SP_ONLY, ARCHIVED]
+connected = fact('sites.byConnection', keep(Counter(connected_to(s) for s in S), CONNECTED) | {'OneDrive': od_n}, 'sites + onedrives')
+# The template tells a channel site, or a group site whose group is gone, from a site that never had a group.
+no_template = fact('sites.sharePointOnlyWithoutTemplate', sum(1 for s in S if connected_to(s) == SP_ONLY and not s.get('usageReport.rootWebTemplate')), 'sites')
 all_sites = fact('sites.andOneDrives', sites_n + od_n, 'sites + onedrives')
 in_report = lambda s: bool(s.get('usageReport.reportRefreshDate'))
 GAPS = ['No template in the report', 'Not in the usage report']
@@ -432,8 +447,6 @@ def template(s):
 tpl = Counter(template(s) for s in S)
 templates = fact('sites.byTemplate', {D(k): v for k, v in ordered({k: v for k, v in tpl.items() if k not in GAPS}).items()}
                  | {k: tpl[k] for k in GAPS if tpl[k]}, 'sites')
-group_tpl_unlinked = fact('sites.groupTemplateNotLinked',
-                          sum(1 for s in S if not s.get('entraGroup.id') and s.get('usageReport.rootWebTemplate') == 'Group'), 'sites')
 report_date = D(max((s['usageReport.reportRefreshDate'] for s in S if in_report(s)), default=''))
 
 
@@ -500,7 +513,7 @@ def site_activity_text(s):
     return 'Not in the usage report' if not in_report(s) else R.day(utc(s.get('lastActivityDate')), none=NO_ACTIVITY)
 
 
-largest = fact('sites.largestByStorage', [{'site': site_name(s), 'kind': kind(s), 'storageGB': gb(s['totalStorageUsedBytes'] / GB),
+largest = fact('sites.largestByStorage', [{'site': site_name(s), 'connectedTo': connected_to(s), 'storageGB': gb(s['totalStorageUsedBytes'] / GB),
                                            'files': s.get('fileCount'), 'lastActivity': site_activity_text(s),
                                            'archive': D(s.get('siteCollection.archivalDetails.archiveStatus') or '')} for s in largest], 'sites')
 
@@ -729,10 +742,13 @@ R.add({'type': 'panels', 'kicker': 'Teams', 'title': 'Channels', 'cols': 2, 'pan
 # ---------------------------------------------------------------- part 3: SharePoint
 R.add({'type': 'parthead', 'kicker': 'SharePoint', 'title': f'SharePoint: {n(sites_n)} sites and {n(od_n)} OneDrives',
        'sub': 'SharePoint sites, including those behind Microsoft 365 groups and teams, and OneDrive accounts.'}, 'sharepoint')
-R.add({'type': 'panels', 'kicker': 'SharePoint', 'title': 'Sites by kind and template', 'cols': 2, 'panels': [
-    {'kicker': f'Sites and OneDrives by kind: {n(all_sites)}', 'bars': bars(kinds, all_sites),
-     'note': f'Linked to a group: the collected data ties the site to a Microsoft 365 group (entraGroup.id). With a team: the group has a '
-             f'team. Sites not linked to a group that use the Group template: {n(group_tpl_unlinked)}.'},
+R.add({'type': 'panels', 'kicker': 'SharePoint', 'title': 'What sites are connected to, and their templates', 'cols': 2, 'panels': [
+    {'kicker': f'Sites by what they are connected to, and OneDrives: {n(all_sites)}', 'bars': bars(connected, all_sites),
+     'note': 'Teams: the site’s Microsoft 365 group has a team. Teams channel: the site of one private or shared channel. Microsoft 365 '
+             'group: a group with no team. Not found: the site was made for a group that no longer exists in Entra. SharePoint only: no '
+             'group and no team. Archived: in Microsoft 365 Archive and not tied to a team or channel.'
+             + (f' SharePoint only includes sites with no template in the usage report, whose group or channel can’t be told: {n(no_template)}.'
+                if no_template else '')},
     {'kicker': f'Sites by template: {n(sites_n)}',
      'cols': [{'key': 'tpl', 'label': 'Template'}, {'key': 'sites', 'label': 'Sites', 'n': True}],
      'rows': [{'tpl': {'text': k} if k in GAPS else R.state(TEMPLATE.get(k, k), k, 'Usage report'), 'sites': n(v)} for k, v in templates.items()],
@@ -756,9 +772,9 @@ R.add({'type': 'panels', 'kicker': 'SharePoint', 'title': 'Owners of group-linke
              'directory (owners[].isDeleted). Service principal owners have no account state here.'}]}, 'site-owners')
 R.add({'type': 'panels', 'kicker': 'SharePoint', 'title': 'Largest sites by storage', 'cols': 1, 'panels': [{
     'kicker': f'The {n(len(largest))} sites using the most storage',
-    'cols': [{'key': 'site', 'label': 'Site'}, {'key': 'kind', 'label': 'Kind'}, {'key': 'gb', 'label': 'Storage (GB)', 'n': True},
+    'cols': [{'key': 'site', 'label': 'Site'}, {'key': 'conn', 'label': 'Connected to'}, {'key': 'gb', 'label': 'Storage (GB)', 'n': True},
              {'key': 'files', 'label': 'Files', 'n': True}, {'key': 'last', 'label': 'Last activity'}, {'key': 'arch', 'label': 'Archive status'}],
-    'rows': [{'site': {'text': r['site']}, 'kind': esc(r['kind']), 'gb': gb_text(r['storageGB']), 'files': '' if r['files'] is None else n(r['files']),
+    'rows': [{'site': {'text': r['site']}, 'conn': esc(r['connectedTo']), 'gb': gb_text(r['storageGB']), 'files': '' if r['files'] is None else n(r['files']),
               'last': esc(r['lastActivity']), 'arch': archive_cell(r['archive'])} for r in largest],
     'note': 'Most storage first; ties by name. Storage is totalStorageUsedBytes, the site collection’s quota.used, which the collected '
             'data rounds to a tenth of a GB. Files is the usage report’s file count. OneDrives are not included.'}]}, 'site-storage')

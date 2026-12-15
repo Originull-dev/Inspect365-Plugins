@@ -1,7 +1,7 @@
 {
  "collaboration_deep_dive": {
   "recipe": "collaboration-deep-dive",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "params": [
    "tenantId",
    "asOf"

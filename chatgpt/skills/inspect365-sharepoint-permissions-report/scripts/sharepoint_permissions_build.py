@@ -1,4 +1,4 @@
-"""SharePoint permissions report recipe, v0.2.1: who can open each SharePoint site and each document library.
+"""SharePoint permissions report recipe, v0.4.0: who can open each SharePoint site and each document library.
 
     python3 skills/inspect365-report-recipes/recipes/sharepoint_permissions/build.py <run-dir>
 
@@ -25,10 +25,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import access  # noqa: E402
 import explorer  # noqa: E402
 
-VERSION = '0.2.1'
+VERSION = '0.4.0'
 STYLES = ('report', 'explorer', 'both')
 APPS = {'us-production': 'https://us.inspect365.app', 'dev': 'https://dev.inspect365.app'}
-IDS = ('sites', 'securables', 'roleAssignments', 'siteGroups', 'grants', 'levels', 'users', 'teams', 'groupInfo', 'latestRun')
+IDS = ('sites', 'securables', 'roleAssignments', 'siteGroups', 'grants', 'levels', 'users', 'teams', 'groupInfo', 'latestRun',
+       'groupCreation', 'groupSettingsRead', 'allGroups')
 WHOLE = set(IDS) - {'latestRun'}  # every list must be complete; only the newest collection run is read
 
 
@@ -51,6 +52,18 @@ def read_inputs(run_dir):
     return d
 
 
+def group_creation(d):
+    """Who can create Microsoft 365 groups: the Group.Unified setting (none when the tenant keeps Microsoft's default),
+    whether the collection read the group settings, and the allowed group's name and member count."""
+    rows, read, groups = d.pop('groupCreation'), d.pop('groupSettingsRead'), d.pop('allGroups')
+    setting = rows[0] if rows else None
+    endpoint = read[0] if read else {}
+    vals = {v['name']: v['value'] for v in ((setting or {}).get('payload') or {}).get('values', [])}
+    allowed = vals.get('GroupCreationAllowedGroupId')
+    d['groupCreation'] = {'setting': setting, 'endpoint': endpoint, 'readAt': (endpoint.get('capturedAt') or '')[:10],
+                          'allowedGroup': next((g for g in groups if g.get('id') == allowed), None) if allowed else None}
+
+
 def main(run_dir):
     run_dir = pathlib.Path(run_dir).resolve()
     run = json.loads((run_dir / 'run.json').read_text(encoding='utf-8'))
@@ -62,12 +75,13 @@ def main(run_dir):
     if style not in STYLES:
         sys.exit('run.json has no style. Plan the run again with --style report, --style explorer or --style both.')
     d = read_inputs(run_dir)
+    group_creation(d)
     if not d['sites']:
         sys.exit('The tenant has no SharePoint sites in the collected data, so there is nothing to report.')
     if not d['securables']:
         sys.exit("No SharePoint permissions have been collected for this tenant, so who can open its sites and libraries isn't "
                  'known. The report needs a collection run that reads SharePoint permissions.')
-    d['_meta'] = {'extracted': run.get('asOf'), 'recipe': f'sharepoint-permissions {VERSION}'}
+    d['_meta'] = {'extracted': run.get('asOf'), 'recipe': f'sharepoint-permissions {VERSION}', 'extrasRead': run.get('asOf')}
     access.normalize(d)
     access.TENANT, access.TENANT_NAME = run['tenantId'], run['tenantName']
     access.APP = APPS.get(run.get('environment'), APPS['us-production'])
@@ -101,7 +115,7 @@ def main(run_dir):
         sys.exit('The page build printed no summary; the pages may be incomplete.')
     empties = sum(len(v) for v in data['emp'].values())
     print(f"{s['kept']:,} sites listed, {s['archived']:,} archived with access unknown; {s['libraries']:,} document libraries, "
-          f"{s['ownPermissions']:,} with their own permissions; {s['openToEveryoneSites']:,} sites and "
+          f"{s['ownPermissions']:,} with broken inheritance; {s['openToEveryoneSites']:,} sites and "
           f"{s['openToEveryoneLibraries']:,} libraries open to everyone in the organization; "
           f"{empties:,} groups that hold a level with no one in them")
     if not msp:  # the client's copy carries the vendor's name only where the tenant's own data holds it
