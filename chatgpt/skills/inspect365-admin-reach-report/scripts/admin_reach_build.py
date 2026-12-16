@@ -1,4 +1,4 @@
-"""Admin reach recipe (folder admin_reach, id admin-reach), v0.4.2. Built from saved query results with no model.
+"""Admin reach recipe (folder admin_reach, id admin-reach), v0.5.0. Built from saved query results with no model.
 
     python3 skills/inspect365-report-recipes/recipes/admin_reach/build.py <run-dir>
     python3 skills/inspect365-report-recipes/render_report.py <run-dir> [--brand <profile.json>]
@@ -44,6 +44,10 @@ name no outside source. The license notice beside tiers.json still names it, whi
 0.4.2 (2026-12-15): Tenant Governance Administrator moves to the first level. The role alone can invite another tenant to govern
 this one and accept its request, and the request can carry any built-in admin role. tiers.json is rebuilt from both sources as
 of that day: no role changed, and 29 application permissions are new.
+
+0.5.0 (2026-12-15): a section after One step away lists the joined Windows PCs that accounts at the first level use, and who below
+that level can send a script to them through Intune. It changes nobody's level. Accounts at the first level show whether they are
+cloud only or synced from on-premises, and synced ones join Access to review. rules-basis.md gives Microsoft's text for both.
 
 Application permissions come from each API's list of assigned apps and are matched on appRoleId, because the permission name in
 an app's own list is wrong for seven Graph families. run.json "answers" may hold "emergencyAccounts", a list of user principal
@@ -178,7 +182,7 @@ if sys.argv[1:] == ['--parts']:  # the full list, for parts-list.md: python3 bui
         print('## Areas with no part yet, listed above as other services\n\n' + ', '.join(sorted(NO_PART)))
     sys.exit(0)
 
-R = Report(__file__, 'admin-reach', '0.4.2', 'Admin reach report')
+R = Report(__file__, 'admin-reach', '0.5.0', 'Admin reach report')
 D, fact, when, day = R.D, R.fact, R.when, R.day
 # Microsoft tenants that publish apps, the same list as the app access recipe.
 MICROSOFT_TENANTS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47',
@@ -211,6 +215,13 @@ CAN = {'appCredentials': ('applications', ('credentials/update', 'allproperties/
        'spCredentials': ('serviceprincipals', ('credentials/update', 'allproperties/alltasks', 'allproperties/update')),
        'spOwners': ('serviceprincipals', ('owners/update', 'allproperties/alltasks', 'allproperties/update'))}
 APP_ADMIN_PERMISSION, OWNED_APPS_PERMISSION = 'Application.ReadWrite.All', 'Application.ReadWrite.OwnedBy'
+# Who can send a script to a Windows PC through Intune. Microsoft's role pages give Intune's allTasks action to this role and Global
+# Administrator alone. The second permission is listed as enough on one of Microsoft's two pages for the call and not on the other.
+INTUNE_ADMINISTRATOR = '3a2c62db-5318-420d-8d74-23affee5d9d5'
+SCRIPT_PERMISSION, SCRIPT_PERMISSION_UNSURE = 'DeviceManagementScripts.ReadWrite.All', 'DeviceManagementConfiguration.ReadWrite.All'
+# Where an account is managed, as the collector writes it, in the report's words.
+MANAGED = {'Microsoft Entra ID': 'Cloud only', 'Microsoft Entra ID · previously synced': 'Cloud only, synced before',
+           'On-premises AD': 'Synced from on-premises', 'External Identity': 'Guest'}
 GROUP_PERMISSIONS = {'PrivilegedAccess.ReadWrite.AzureADGroup', 'PrivilegedAssignmentSchedule.ReadWrite.AzureADGroup',
                      'PrivilegedEligibilitySchedule.ReadWrite.AzureADGroup'}
 # Plain labels for what puts a role or permission in Tier 0; anything else prints the tier list's own service name.
@@ -549,6 +560,15 @@ def quiet(i):
     return d is None or R.age(d) > QUIET_DAYS
 
 
+def managed(i):
+    name = (USERS.get(i) or {}).get('directorySource.name')
+    return MANAGED.get(name) or (D(name) if name else 'Not in the collected data')
+
+
+def synced(i):
+    return (USERS.get(i) or {}).get('directorySource.name') == 'On-premises AD'
+
+
 def label_of(i):
     return (USERS.get(i) or GROUPS.get(i) or {}).get('displayName') or NAME.get(i) or i
 
@@ -565,6 +585,8 @@ def who(i):
         c = {'text': D(label_of(i)), 'sub': D(u.get('userPrincipalName') or '')}
         if u.get('userType') == 'Guest':
             c['sub'] += ' · Guest'
+        if synced(i):
+            c['sub'] += ' · Synced from on-premises'
     elif KIND[i] == 'group':
         g = GROUPS[i]
         m, o = g.get('summary.membersCount'), g.get('summary.ownersCount')
@@ -660,6 +682,7 @@ ORDINAL = {'run': 'First level', 'step': 'Second level', 'tier0': 'Third level',
 R.kpis([{'kicker': ORDINAL[lv], 'value': n(TOTAL[LEVEL[lv]]), 'title': LEVEL[lv], 'foot': [MEANS[lv][0], f'Example: {D(MEANS[lv][1])}']}
         for lv in LEVELS])
 R.add({'type': 'nav', 'items': [{'label': 'Can run the tenant', 'target': 'run'}, {'label': 'One step away', 'target': 'step'},
+                                *([{'label': 'Admins’ PCs', 'target': 'pcs'}] if run_users else []),
                                 {'label': 'Access to review', 'target': 'review'},
                                 *([{'label': 'What each can reach', 'target': 'reach'}] if STEP | TIER0 | TIER1 else []),
                                 {'label': 'Other Tier 0', 'target': 'tier0'},
@@ -781,11 +804,11 @@ for kind, title, head in (('user', 'Accounts', 'Account'), ('group', 'Groups', '
         continue
     c = [{'key': 'who', 'label': head}, {'key': 'what', 'label': 'What lets it'}]
     if kind == 'user':
-        c.append({'key': 'now', 'label': 'Role'})
+        c += [{'key': 'now', 'label': 'Role'}, {'key': 'managed', 'label': 'Cloud or synced'}]
     if kind != 'group':
         c.append({'key': 'last', 'label': 'Last sign-in'})
     p = {'kicker': f'{title}: {n(len(ids))}', 'cols': c,
-         'rows': [{'who': who(i), 'what': {'html': run_text(i)}, 'now': 'Active' if held_now(i, 'run') else 'Can activate', 'last': seen_cell(i)} for i in ids]}
+         'rows': [{'who': who(i), 'what': {'html': run_text(i)}, 'now': 'Active' if held_now(i, 'run') else 'Can activate', 'managed': managed(i), 'last': seen_cell(i)} for i in ids]}
     if kind == 'group':
         p['note'] = ('Every member of a group gets its roles, or can activate them where the group itself has to. Accounts that can activate '
                      'membership are in the table above.')
@@ -810,6 +833,77 @@ R.add({'type': 'panels', 'kicker': 'Reach', 'title': 'Who is one step away', 'co
             + (f' Apps that can run the tenant and take no added password, being managed identities or Microsoft’s own: {n(no_password)}.' if no_password else '')}
     if step_ids else {'note': 'No account, group or app in the collected data.'}]}, 'step')
 
+# ---------------------------------------------------------------- the PCs the first level uses, and who can send a script to them (2026-12-15)
+# Intune runs scripts on joined PCs only, so the query leaves out registered ones and those Defender alone manages. A PC is listed when
+# an account at the first level is its primary user, or when Intune recorded that account signing in to it.
+def pc_users(pc):
+    """{user id: {'primary', 'seen'}} for one PC: its primary user, and the sign-ins Intune's device report lists for it."""
+    out = defaultdict(lambda: {'primary': False, 'seen': None})
+    if pc.get('intuneDevice.primaryUser'):
+        out[pc['intuneDevice.primaryUser']]['primary'] = True
+    try:
+        signed = json.loads(pc.get('intuneDevice.lastLoggedOnUserUPN') or '[]')
+    except ValueError:
+        sys.exit(f'The sign-in list of PC {pc.get("displayName")!r} is not in the form Intune documents, so it cannot be read')
+    for x in signed:
+        at = when(x.get('LastContact'))
+        if at and (out[x['UserId']]['seen'] is None or at > out[x['UserId']]['seen']):
+            out[x['UserId']]['seen'] = at
+    return out
+
+
+def script_ways(i):
+    """How an account, group or app below the first level can send a script to a PC, as (held now, sentence)."""
+    best = {}
+    for r in ROLES[i]:
+        if r['role'] == INTUNE_ADMINISTRATOR and wide(r):
+            best[r['via']] = best.get(r['via'], False) or r['active']
+    hold = {True: 'Holds ', False: 'Its members can activate ' if KIND[i] == 'group' else 'Can activate '}
+    out = [(now, f'{hold[now]}Intune Administrator{f" through the group {D(v)}" if v else ""}') for v, now in sorted(best.items(), key=lambda x: (not x[1], x[0] or ''))]
+    if KIND[i] == 'app' and SCRIPT_PERMISSION in graph_perms(i):
+        out.append((True, f'Holds {D(SCRIPT_PERMISSION)}'))
+    elif KIND[i] == 'app' and SCRIPT_PERMISSION_UNSURE in graph_perms(i):
+        out.append((True, f'Holds {D(SCRIPT_PERMISSION_UNSURE)}. Microsoft’s pages differ on whether this permission is enough'))
+    return out
+
+
+pcs_n = fact('pcs.read', len(R.rows('joined_pcs')), 'joined_pcs')
+PCS = []
+for pc in R.rows('joined_pcs'):
+    users = {i: x for i, x in pc_users(pc).items() if i in RUN and KIND[i] == 'user'}
+    if users:
+        PCS.append((pc, sorted(users.items(), key=lambda x: order(x[0]))))
+PCS.sort(key=lambda x: (order(x[1][0][0]), (x[0].get('displayName') or '').casefold(), x[0]['id']))
+SCRIPTERS = [i for i in sorted(LISTED - RUN, key=order) if script_ways(i)]
+
+
+def used_by(users):
+    def line(i, x):
+        how = (['primary user'] if x['primary'] else []) + ([f'signed in {day(x["seen"])}'] if x['seen'] else [])
+        return f'<b>{esc(D(label_of(i)))}</b>: {esc(", ".join(how))}'
+    return '<br>'.join(line(i, x) for i, x in users)
+
+
+if run_users:
+    pc_accounts = fact('pcs.accounts', len({i for _, users in PCS for i, _ in users}), 'joined_pcs')
+    fact('pcs.list', [{'pc': pc.get('displayName'), 'users': [label_of(i) for i, _ in users]} for pc, users in PCS], 'joined_pcs')
+    fact('pcs.scripters', [{'name': label_of(i), 'kind': KIND[i], 'how': [t for _, t in script_ways(i)]} for i in SCRIPTERS], 'role_users + eligible_users + role_groups + api_assignments')
+    panels = [{'kicker': f'PCs: {n(len(PCS))} · Accounts that use them: {n(pc_accounts)}',
+               'cols': [{'key': 'pc', 'label': 'PC'}, {'key': 'who', 'label': 'Used by'}, {'key': 'last', 'label': 'Last check-in'}],
+               'rows': [{'pc': {'text': D(pc.get('displayName') or 'No name'), 'sub': D(pc['joinType'])}, 'who': {'html': used_by(users)},
+                         'last': day(when(pc.get('intuneDeviceLastContact')), none='No check-in recorded')} for pc, users in PCS],
+               'note': 'Intune records the primary user and the sign-ins. A script runs the next time the PC checks in.'},
+              {'kicker': f'Who can send a script to them, and can’t already run the tenant: {n(len(SCRIPTERS))}',
+               **({'cols': [{'key': 'who', 'label': 'Name'}, {'key': 'how', 'label': 'How'}, {'key': 'last', 'label': 'Last sign-in'}],
+                   'rows': [{'who': who(i), 'how': {'html': '<br>'.join(esc(t) for _, t in script_ways(i))}, 'last': seen_cell(i)} for i in SCRIPTERS]} if SCRIPTERS else {}),
+               'note': ('Intune can be set to make a second admin approve each script. The collected data doesn’t show whether it is.' if SCRIPTERS else
+                        'No account, group or app in the collected data.')}] if PCS else [{'note':
+        'No account that can run the tenant is the primary user of a joined Windows PC in Intune, or recorded signing in to one.' if pcs_n else
+        'The collected data has no joined Windows PC managed by Intune.'}]
+    R.add({'type': 'panels', 'kicker': 'Through a PC', 'title': 'PCs used by accounts that can run the tenant', 'cols': 1,
+           'sub': 'Intune can run a script on a joined PC with system rights, with nobody signed in. Being listed here doesn’t change anyone’s level.',
+           'panels': panels}, 'pcs')
+
 # ---------------------------------------------------------------- access to review, in cleanup order
 EMERGENCY = (R.run.get('answers') or {}).get('emergencyAccounts')
 confirmed = {i for i, u in USERS.items() if (u.get('userPrincipalName') or '').lower() in {e.lower() for e in EMERGENCY or []}}
@@ -826,6 +920,9 @@ high = RUN | STEP | TIER0
 CLEANUP = [
     ('Disabled accounts that still hold Tier 0 roles', 'The roles return to use if the account is enabled again.',
      [i for i in high if KIND[i] == 'user' and not enabled(i)]),
+    ('Accounts that can run the tenant and are synced from on-premises',
+     'Whoever controls the on-premises account may be able to sign in as this one. Microsoft recommends cloud-only accounts for these roles.',
+     [i for i in RUN if KIND[i] == 'user' and synced(i)]),
     (f'Apps that can run the tenant, with no sign-in in {QUIET_DAYS} days', 'The app keeps its access until its permissions or the app itself is removed.',
      [i for i in RUN_APPS if quiet(i)]),
     (f'Apps one step away, disabled or with no sign-in in {QUIET_DAYS} days', 'A disabled app keeps its permissions.',
@@ -1010,8 +1107,11 @@ tier_section('tier1', 1, 'Service by service', 'Tier 1 access',
 # ---------------------------------------------------------------- limits
 unknown_roles = sorted({r['name'] for i in LISTED for r in ROLES[i] if r['role'] not in TIERS['roles']})
 limits = [{'what': 'Admin rights in Azure subscriptions, Intune’s own roles, Defender’s own roles and Exchange’s role groups', 'why': 'Only Microsoft Entra roles and app permissions are read here'},
-          {'what': 'Control through a domain’s federation settings or through scripts sent to admins’ devices',
-           'why': 'Roles and permissions that can change these are listed under Other Tier 0, without working out whose account or device they reach'},
+          {'what': 'Control through a domain’s federation settings',
+           'why': 'Roles and permissions that can change these are listed under Other Tier 0, without working out whose account they reach'},
+          {'what': 'PCs that Intune doesn’t manage, and apps or settings sent to a PC in place of a script',
+           'why': 'The PC section covers scripts on joined Windows PCs, with the users Intune records for each'},
+          {'what': 'Whether a second admin has to approve an Intune script', 'why': 'Intune’s approval policies aren’t in the collected data'},
           {'what': 'Delegated permissions, which act as the signed-in user', 'why': 'They reach only what that user can already do'},
           {'what': 'Roles limited to part of the directory', 'why': 'A role held for one administrative unit isn’t in the collected role members. One that an account '
                                                                      'can activate for a unit is listed by its tier, not as running the tenant'},
@@ -1047,7 +1147,8 @@ R.add({'type': 'panels', 'kicker': 'Data limits', 'title': 'What this report doe
 started = when((R.rows('latest_run') or [{}])[0].get('startedAt'))
 src = TIERS['source']
 R.footer(f'One collection, from {day(started, none=R.as_of)}. Roles from each directory role’s members, roles and groups each account can activate from '
-         'Privileged Identity Management, app permissions from each API’s assigned apps, and owners from each app and group.',
+         'Privileged Identity Management, app permissions from each API’s assigned apps, owners from each app and group, '
+         'and PCs with their users from Intune.',
          'Tiers come from an open-source classification of Microsoft’s enterprise access model, read on '
          f'{D(src["read"])}, and Microsoft’s list of what each built-in role can do. Can run the tenant and One step away are this report’s own '
          'levels, based on Microsoft’s text for each role and permission. The parts of the tenant under What each one can reach are this '

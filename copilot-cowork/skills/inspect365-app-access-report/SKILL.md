@@ -4,7 +4,7 @@ description: Build the Inspect 365 app access report for one tenant from fixed q
 license: Proprietary
 metadata:
   author: Inspect 365
-  version: "1.2.1"
+  version: "1.3.0"
 ---
 
 

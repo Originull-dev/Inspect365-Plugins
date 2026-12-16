@@ -1,16 +1,16 @@
 {
- "version": "1.2.1",
+ "version": "1.3.0",
  "environment": "us-production",
  "built": "2026-12-15",
  "files": {
-  "SKILL.md": "a31062d97e22a0c91b803ac9f3522c9a932da3098c47bd89507ace95f9915c81",
+  "SKILL.md": "f9c5269023ca5b3eff1b0af0c9c4db3487a29f18403ba41320a3d44ef85320f2",
   "scripts/access.py": "7d842f9366c30c1c2129f84b9a5663ad10c435f38aa9914a0a63b2b6c129fbce",
   "scripts/additions.py": "aa100045e778ac00c49ff92bee741c7707b621dce1a4bbeb2b767c5d0f8e5f60",
   "scripts/explorer.html": "4e41afee8723e7a55bc5528cc13bdc2866016ac375cd618b6bc1fca77fb509e4",
   "scripts/explorer.py": "bf14d18248dd3f71eb709abfa7c83c68f365a51e34d849c922fc9fa9e71cf651",
   "scripts/recipes.json": "25fef6d24f9cccb07a1b1737fb09075ad7bb6bf3f4bc8f3ae2afa558f19e715e",
   "scripts/save_input.py": "f37e4d8359ea58813125c10f9a9a43d6bd40fa0c73ed2c5b49d1ded634436145",
-  "scripts/sharepoint_permissions.py": "3b9b8e9cea5f197f45d9db47317900096e3ee28c37670ce8a0b653d92066b495",
+  "scripts/sharepoint_permissions.py": "e3007fd003b9a4765154df2c2d3431761095dac89b828c78340b4df7637336a0",
   "scripts/sharepoint_permissions_build.py": "2c357248222d944a2ee76a5a20181dff1db96758a6516b65d603083d4c35a736"
  }
 }

@@ -2,6 +2,12 @@
 
 All three plugins share a version number, and every release carries all three.
 
+## 1.3.0 (2026-12-15, preview)
+
+- The admin reach report has a new section, Admins' PCs. It lists the joined Windows PCs used by accounts that can run the tenant, with each PC's users and last check-in, and who can send a script to those PCs through Intune without being able to run the tenant already. The section changes nobody's level.
+- The report says whether each account that can run the tenant is cloud only or synced from on-premises. Synced ones are listed under Access to review, because Microsoft recommends cloud-only accounts for these roles.
+- No new permissions are needed, and the other reports are unchanged.
+
 ## 1.2.1 (2026-12-15, preview)
 
 - The admin reach report now lists Tenant Governance Administrator under Can run the tenant. Version 1.2.0 listed it under Other Tier 0. The role can let another tenant govern this one with any admin role, Global Administrator included. If you built the report with 1.2.0 for a tenant that uses this role, build it again.

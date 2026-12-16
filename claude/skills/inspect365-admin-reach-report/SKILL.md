@@ -1,16 +1,16 @@
 ---
 name: inspect365-admin-reach-report
-description: Build the Inspect 365 admin reach report for one tenant from fixed queries and scripts, so the same data always gives the same report. It lists every account, group and app with admin access in four levels by how far that access reaches: can run the tenant, one step away, other Tier 0 and Tier 1. It shows the role or permission behind each one, the part of the tenant each one reaches (mail, files, devices, passwords and more), and admin access that is disabled or unused. Use when the user asks for an admin reach report, who can run a client's tenant, who holds Global Administrator or other admin roles, which apps hold high permissions, who can reset passwords or reach mail, or for a review of admin or privileged access.
+description: Build the Inspect 365 admin reach report for one tenant from fixed queries and scripts, so the same data always gives the same report. It lists every account, group and app with admin access in four levels by how far that access reaches: can run the tenant, one step away, other Tier 0 and Tier 1. It shows the role or permission behind each one, the part of the tenant each one reaches (mail, files, devices, passwords and more), the PCs those admins use and who can run a script on them through Intune, and admin access that is disabled, unused or synced from on-premises. Use when the user asks for an admin reach report, who can run a client's tenant, who holds Global Administrator or other admin roles, which apps hold high permissions, who can reset passwords or reach mail, or for a review of admin or privileged access.
 license: Proprietary
 metadata:
   author: Inspect 365
-  version: "1.2.1"
+  version: "1.3.0"
 ---
 
 
 # Admin reach report
 
-This skill builds one Inspect 365 report for one tenant, the admin reach report. It covers: every account, group and app with admin access, in four levels by how far that access reaches (can run the tenant, one step away, other Tier 0 and Tier 1), the role or permission behind each one, the part of the tenant each one reaches (mail, files, devices, passwords and more), and admin access that is disabled or unused.
+This skill builds one Inspect 365 report for one tenant, the admin reach report. It covers: every account, group and app with admin access, in four levels by how far that access reaches (can run the tenant, one step away, other Tier 0 and Tier 1), the role or permission behind each one, the part of the tenant each one reaches (mail, files, devices, passwords and more), the PCs those admins use and who can run a script on them through Intune, and admin access that is disabled, unused or synced from on-premises.
 
 The report states facts only. The scripts in this skill compute every number from the Inspect 365 tool results you save, and write the report. You run the calls and the scripts. You don't write report text, summarize findings, order them by importance or add advice.
 

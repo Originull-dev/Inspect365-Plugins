@@ -4,7 +4,7 @@ description: Build the Inspect 365 SharePoint permissions report for one tenant.
 license: Proprietary
 metadata:
   author: Inspect 365
-  version: "1.2.1"
+  version: "1.3.0"
 ---
 
 # SharePoint permissions report

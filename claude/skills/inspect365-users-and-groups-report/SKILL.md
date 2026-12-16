@@ -4,7 +4,7 @@ description: Build the Inspect 365 users and groups report for one tenant from f
 license: Proprietary
 metadata:
   author: Inspect 365
-  version: "1.2.1"
+  version: "1.3.0"
 ---
 
 

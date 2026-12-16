@@ -4,7 +4,7 @@ description: Test the Inspect 365 plugin where it runs. It checks that the insta
 license: Proprietary
 metadata:
   author: Inspect 365
-  version: "1.2.1"
+  version: "1.3.0"
 ---
 
 # Test the Inspect 365 plugin
